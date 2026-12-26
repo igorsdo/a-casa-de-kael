@@ -570,9 +570,27 @@ body.battle:not(.kb) #bA,body.battle:not(.kb) #bB{display:none!important}
 body.battle #bOrd{top:44px}body.battle:not(.kb) #bOrd{top:52px}
 /* aviso da luta: plaquinha da altura do texto, logo abaixo da ordem dos turnos */
 body.battle #bMsg{top:78px;bottom:auto;box-sizing:border-box;width:max-content;max-width:min(330px,46%);padding:5px 14px 6px;white-space:normal;text-align:center;line-height:1.2;text-wrap:balance;background:none;border:1px solid transparent;border-image:url(ui/painel.png) 30 fill / 6px / 0 stretch;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}body.battle:not(.kb) #bMsg{top:84px}
-/* no toque o aviso é uma legenda embaixo, longe de heróis e inimigos: em cima da faixa de comandos ou, quando ela some, no lugar dela. Com a lista de golpes aberta não sobra espaço e ele sobe */
-body.battle:not(.kb) #bhud:not(:has(#bAct.lista)) #bMsg{top:auto;bottom:80px;max-width:min(420px,70%);font-size:calc(12px * var(--ft,1))}
+/* no toque o aviso é uma legenda embaixo, longe de heróis e inimigos: em cima do quadro de comandos (e da plaquinha do golpe) ou, quando o quadro some, no lugar dele */
+body.battle:not(.kb) #bMsg{top:auto;bottom:80px;max-width:min(420px,70%);font-size:calc(12px * var(--ft,1))}
 body.battle:not(.kb) #bhud:has(#bMenu:empty) #bMsg{bottom:14px;padding:7px 18px 8px}
+/* quadro de comandos no centro; descrição e custo numa plaquinha acima dele, onde o dedo não cobre */
+body.battle:not(.kb) #bAct,body.battle:not(.kb) #bAct.lista{left:0;right:0;margin:0 auto}
+body.battle:not(.kb) #bAct.lista{width:min(640px,calc(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+body.battle:not(.kb) #bAct.lista #bMenu.one{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+body.battle:not(.kb) #bAct.lista #bMenu.one button{flex:1 1 130px;max-width:152px}
+body.battle:not(.kb) #bAct.lista #bMenu.one button.bk{flex:0 0 78px}
+body.battle:not(.kb) #bAct.lista #bMenu.one:has(button) button.bk:not(.fig){padding-left:9px!important}
+body.battle:not(.kb) #bAct.lista #bMenu.one button.bk span{white-space:nowrap;text-align:center}
+body.battle:not(.kb) #bAct.lista #bMenu.one button.bk.on::before{content:none}
+body.battle:not(.kb) #bAct.lista #bDesc{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);box-sizing:border-box;width:min(500px,100%);min-height:46px;margin:0;padding:6px 14px 7px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:center;font-size:calc(11px * var(--ft,1));line-height:1.25;color:var(--parch);border:1px solid transparent;border-image:url(ui/painel.png) 30 fill / 6px / 0 stretch;pointer-events:none}
+body.battle:not(.kb) #bAct.lista #bDesc p{white-space:normal;text-wrap:balance}
+body.battle:not(.kb) #bAct.lista #bDesc dl{justify-content:center;gap:0 14px}
+body.battle:not(.kb) #bhud:has(#bAct.lista) #bMsg{bottom:108px}
+body.battle:not(.kb) #bhud:has(#bAct.lista button:nth-child(6)) #bMsg{bottom:146px}
+/* subida de nível: ocupa o lugar do quadro de ataques */
+body.battle #bhud:has(#bMenu) #bMsg.nivel{top:auto;bottom:6px;max-width:none;padding:8px 10px 9px}body.kb.battle #bhud:has(#bMenu) #bMsg.nivel{left:calc(6px + env(safe-area-inset-left));transform:none;width:290px}body.kb.battle #bhud:has(#bMsg.nivel) #bAct{visibility:hidden}body.kb #bMsg.nivel div{gap:8px}body.battle:not(.kb) #bhud:has(#bMenu) #bMsg.nivel{bottom:4px;width:min(470px,96%)}
+#bMsg.nivel b{display:block;font:600 15px "Pixelify Sans",monospace;color:var(--gold)}#bMsg.nivel div{display:flex;justify-content:center;gap:8px 20px;margin:5px 0 4px}#bMsg.nivel span{display:flex;align-items:center;gap:5px}
+#bMsg.nivel img{width:26px;height:26px;object-fit:cover;object-position:50% 15%;border:1px solid var(--cu);background:#20302e;border-radius:2px}#bMsg.nivel i{font-style:normal}#bMsg.nivel em{font-style:normal;color:#8af07a}#bMsg.nivel small{font-size:.85em;color:#c9d6cf}
 /* ---------- configurações e novidades (config.js) ---------- */
 #conf,#novid{position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;box-sizing:border-box;padding:10px 14px 11px;width:min(500px,96%);height:min(318px,calc(100vh / var(--k,1) - 10px));height:min(318px,calc(100dvh / var(--k,1) - 10px))}#conf.on,#novid.on{display:flex;pointer-events:auto}
 #conf button,#novid button{all:unset;cursor:pointer;box-sizing:border-box}

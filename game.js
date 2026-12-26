@@ -2589,7 +2589,7 @@ function foraDoMenu(cx) {
 }
 function updCam() {
   const tr = CONF.tremor && FA.tremor > t0 ? (FA.tremor - t0) / .28 * 3.5 : 0, trx = Math.sin(t0 * 95) * tr, tryy = Math.cos(t0 * 80) * tr;
-  if (room && room.outdoor) { const fx = BT ? BT.C.x + 10 : P.x, fy = BT ? BT.C.y + (document.body.classList.contains('kb') ? 10 : $('bAct').classList.contains('lista') ? 66 : 40) : P.y, sh = BT && BT.shake && CONF.tremor ? Math.sin(t0 * 90) * BT.shake * 8 : 0; cam.x = liso(clamp(BT ? foraDoMenu(fx - W / 2) : fx - W / 2, 0, room.w - W) + sh + trx); cam.y = liso(clamp(fy - 24 - H / 2, 0, room.h - H) + tryy); }
+  if (room && room.outdoor) { const fx = BT ? BT.C.x + 10 : P.x, fy = BT ? BT.C.y + (document.body.classList.contains('kb') ? 10 : 40) : P.y, sh = BT && BT.shake && CONF.tremor ? Math.sin(t0 * 90) * BT.shake * 8 : 0; cam.x = liso(clamp(BT ? foraDoMenu(fx - W / 2) : fx - W / 2, 0, room.w - W) + sh + trx); cam.y = liso(clamp(fy - 24 - H / 2, 0, room.h - H) + tryy); }
   else { // cômodos: a câmera centraliza ou acompanha o Kael quando a tela corta o cômodo
     cam.x = W >= RW ? -liso((W - RW) / 2) : liso(clamp(P.x - W / 2, 0, RW - W));
     cam.y = H >= RH ? -liso((H - RH) / 2) : liso(clamp(P.y - 24 - H / 2, 0, RH - H));
@@ -3349,7 +3349,10 @@ function startBattle(chefe) {
     bMsg(''); nextTurn();
   })();
 }
-function bMsg(t) { const el = $('bMsg'); el.textContent = t; el.classList.toggle('on', !!t); }
+function mostraNivel(exp, quem) { // no lugar do quadro de ataques, que está vazio no fim da luta
+  const el = $('bMsg'); el.innerHTML = `<b>Subiu de nível!</b><div>${quem.map(m => `<span><img src="${portraitSrc(m.id, 'alegre')}" alt=""><i>${m.nome}</i><em>Nv ${m.nv}</em></span>`).join('')}</div><small>${exp}</small>`; el.classList.add('on', 'nivel');
+}
+function bMsg(t) { const el = $('bMsg'); el.classList.remove('nivel'); el.textContent = t; el.classList.toggle('on', !!t); }
 const alive = side => BT.units.filter(u => u.side === side && !u.ko);
 function turnOrder(n = 6) {
   const sim = BT.units.filter(u => !u.ko).map(u => ({ u, t: u.next })), out = [];
@@ -3640,7 +3643,9 @@ async function victory() {
   if (dobro > 1) flags.xp.n--;
   const novos = []; for (const m of PARTY) { if (m.pv <= 0) m.pv = 1; m.pv = Math.min(m.pvMax, m.pv + Math.round(m.pvMax * .3)); m.pm = Math.min(m.pmMax, m.pm + Math.round(m.pmMax * .4)); m.exp += gain; while (m.exp >= m.expNext) { m.exp -= m.expNext; m.nv++; m.expNext = Math.round(m.expNext * 1.6); m.pvMax += m.id === 'bram' ? 7 : 5; m.pmMax += m.id === 'lira' ? 4 : 2; m.atq += 1; m.mag += m.id === 'lira' ? 2 : 1; m.def += 1; m.pv = m.pvMax; m.pm = m.pmMax; ups.push(m.nome); novos.push(...novidades(m)); } }
   updParty(); renderBattleHUD();
-  bMsg(`+${gain} EXP` + (dobro > 1 ? ` (x${dobro}, faltam ${flags.xp.n})` : '') + (ups.length ? ` · ${[...new Set(ups)].join(', ')} ${new Set(ups).size > 1 ? 'subiram' : 'subiu'} de nível!` : '')); if (ups.length) { sfx('lvl'); for (const u of alive('p')) if (ups.includes(u.nome)) BT.fx.push({ k: 'arte', n: 'nivel', x: u.x, y: u.y + 3, w: 72, t: 0, life: 1.6 }); }
+  const exp = `+${gain} EXP` + (dobro > 1 ? ` (x${dobro}, faltam ${flags.xp.n})` : '');
+  if (ups.length) mostraNivel(exp, PARTY.filter(m => ups.includes(m.nome))); else bMsg(exp);
+  if (ups.length) { sfx('lvl'); for (const u of alive('p')) if (ups.includes(u.nome)) BT.fx.push({ k: 'arte', n: 'nivel', x: u.x, y: u.y + 3, w: 72, t: 0, life: 1.6 }); }
   await bwait(2.0); for (const t of novos) { bMsg(t); sfx('ok'); await bwait(1.7); }
   const got = rollDrops(), lst = Object.entries(got).map(([k, n]) => `${MATS[k]} x${n}`);
   if (lst.length) { bMsg('Itens: ' + lst.join(', ') + ' → mochila'); sfx('ok'); for (const u of BT.units) if (u.side === 'e') for (let i = 0; i < 6; i++) BT.fx.push({ k: 'spark', x: u.x + (Math.random() - .5) * 14, y: u.y - 4, vx: 0, vy: -24 - Math.random() * 16, t: -Math.random() * .3, life: .9, c: '255,220,120' }); await bwait(2.0); }
