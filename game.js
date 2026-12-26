@@ -1180,7 +1180,8 @@ function shadow(x, X, Y, w) { // sombra no chão: contato escuro nos pés e uma 
       const ex = x.getTransform(), wx = X, wy = Y; if (p) { let lm = 1e9, l = null; for (const L of room.nl || []) if (L.lamp) { const q = Math.hypot(L.x - wx, L.y + 46 - wy); if (q < lm) { lm = q; l = L; } }
         if (l && lm < 110) { const f = 1 - lm / 110, n = lm || 1; dx = (wx - l.x) / n * 18 * (.4 + f); dy = (wy - l.y - 46) / n * 7; a = .42 * f * DN.d; } } }
   } else if (room && room.lights) { let lm = 1e9, l = null; for (const L of room.lights) { const q = Math.hypot(L.x - X, L.y - Y); if (q < lm) { lm = q; l = L; } }
-    if (l && lm < 170) { const n = lm || 1; dx = (X - l.x) / n * 13; dy = Math.max(-2, (Y - l.y) / n * 5); a = .34 * (1 - lm / 200); } }
+    if (l && lm < 170) { const n = lm || 1; dx = (X - l.x) / n * 13; dy = Math.max(-2, (Y - l.y) / n * 5); a = .34 * (1 - lm / 200); }
+    const A = room.sol, s = A ? solEm(A, X, Y) * A.f : 0; if (s > .08) { dx = A.lado * 24 * A.esc; dy = 14 * A.esc; a = (A.lua ? .3 : .5) * s; } } // na mancha de sol, a sombra aponta para longe da janela
   const len = Math.hypot(dx, dy);
   x.save(); x.translate(X + dx / 2, Y + dy / 2); x.rotate(Math.atan2(dy, dx)); x.fillStyle = `rgba(14,8,26,${a})`; x.beginPath(); x.ellipse(0, 0, w * .7 + len / 2, w * .42, 0, 0, 7); x.fill(); x.restore();
   soft(x, X, Y, w + 1.5, 3, .55);
@@ -1221,13 +1222,99 @@ function drawNPC(x, n) {
     if (up) n._hit = 0;
   }
 }
-// ---------- Iluminação: mapa de luz (multiplica), raios volumétricos, bloom, névoa e partículas ----------
-const AMB = 'rgb(98,102,130)'; // sombra fria e profunda
-function shaftGeom(L) { // janela -> mancha de sol no chão (sol baixo vindo da esquerda, de trás)
-  const top = [[L.x, L.y], [L.x + L.w, L.y], [L.x + L.w, L.y + 30], [L.x, L.y + 30]];
-  const fy = 118, fh = 62, sk = 34, fx = L.x + 26;
-  const patch = [[fx, fy], [fx + L.w * 1.25, fy], [fx + L.w * 1.25 + sk, fy + fh], [fx + sk, fy + fh]];
-  return { top, patch };
+// ---------- Iluminação da casa: a luz é traçada do móvel até a janela, o fogo e as lâmpadas ----------
+// O que não muda (luz do céu pela janela, fogo e lâmpadas, com a sombra dos móveis) é traçado uma vez, com raios
+// saindo de vários pontos de cada luz. O sol e a lua têm conta exata: cada ponto do chão olha para a janela e vê
+// quanto do vidro está no caminho, por isso a mancha anda com a hora e a borda fica mais macia longe da janela.
+const nivelLuz = () => window.GFX ?? (LEVE ? 1 : 2); // 0 baixo, 1 médio, 2 alto (menu de gráficos)
+const PE = 98; // onde a parede encontra o chão nos cômodos
+const macio = v => v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+const vao = (u, a, b, p) => macio((u - a) / p + .5) - macio((u - b) / p + .5); // quanto do vão [a, b] se vê, com penumbra p
+function astro() { // sol de dia, lua à noite: lado e alongamento da luz no chão, força e cor
+  const S = sunInfo(), dia = clamp(S.up * 3, 0, 1);
+  if (dia > .02) { const c = luzDia().sol, b = .35 * S.warm; return { lado: clamp(S.slope * 1.1, -.85, .85), esc: 1.75 - S.up, f: dia, c: c.map(v => (v + (255 - v) * b) / 255) }; }
+  const n = (hourF() + 4) % 24; return { lado: clamp((n - 4.5) / 4.5, -1, 1) * .55, esc: 1.15, f: .42 * macio((DN.d - .6) / .4), c: [.44, .58, 1], lua: 1 };
+}
+function solEm(A, X, Y) { // luz direta que chega ao ponto do chão, passando pelos quatro vidros de cada janela
+  const D = Y - PE; if (D < 1 || A.f < .01) return 0; const z = PE - D / A.esc, x = X - A.lado * D, p = 1.6 + D * .045; let s = 0;
+  if (z < 34 || z > 72) return 0;
+  for (const L of room.lights) if (L.type === 'shaft' && x > L.x - 6 && x < L.x + L.w + 6) { const m = L.x + L.w / 2, h = L.y + 15;
+    s += (vao(x, L.x + 2, m - 1.3, p) + vao(x, m + 1.3, L.x + L.w - 2, p)) * (vao(z, L.y, h - 1.2, p / A.esc) + vao(z, h + 1.2, L.y + 30, p / A.esc)); }
+  if (s > .01) for (let i = 1; i < 6; i++) { const q = i * 3 * A.esc; for (const r of room.solid) if (Y - q > r[1] && Y - q < r[1] + r[3] && X - A.lado * q > r[0] && X - A.lado * q < r[0] + r[2] && !dentro(r, X, Y)) { s *= .72; break; } } // móvel no caminho
+  return Math.min(1, s);
+}
+const dentro = (r, X, Y) => X >= r[0] && X <= r[0] + r[2] && Y >= r[1] && Y <= r[1] + r[3];
+function barra(r, x0, y0, x1, y1) { // o raio de (x0,y0) a (x1,y1) bate no retângulo?
+  let a = 0, b = 1; const dx = x1 - x0, dy = y1 - y0;
+  if (Math.abs(dx) < 1e-6) { if (x0 < r[0] || x0 > r[0] + r[2]) return false; } else { const u = (r[0] - x0) / dx, v = (r[0] + r[2] - x0) / dx; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
+  if (Math.abs(dy) < 1e-6) { if (y0 < r[1] || y0 > r[1] + r[3]) return false; } else { const u = (r[1] - y0) / dy, v = (r[1] + r[3] - y0) / dy; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
+  return a < b;
+}
+function veLuz(X, Y, lx, ly, tam, muros, n = 6) { // fração da luz que o ponto enxerga: n raios até pontos espalhados na fonte
+  let v = 0; for (let i = 0; i < n; i++) { const sx = lx + ((i + .5) / n * 2 - 1) * tam; let ok = 1; for (const r of muros) if (barra(r, X, Y, sx, ly) && !dentro(r, X, Y) && !dentro(r, sx, ly)) { ok = 0; break; } v += ok; }
+  return v / n;
+}
+const FONTES = { fire: [105, [1.5, .72, .3], 14, .85, 1], forge: [62, [1.3, .56, .22], 9, .8, 1], candle: [42, [.9, .6, .32], 3, .4, 1], lamp: [56, [.95, .64, .34], 4, .4, 0] }; // alcance, cor, tamanho, peso da sombra, sempre acesa
+function buildLight(room) { // traçado único, numa grade de 4 em 4 pixels
+  const gw = RW / 4 + 1, gh = Math.ceil(RH / 4) + 1, novo = () => new Float32Array(gw * gh), T = { gw, gh, ceu: novo(), fogo: novo(), fogo2: novo(), lamp: novo(), ao: novo() };
+  for (let j = 0, i = 0; j < gh; j++) for (let k = 0; k < gw; k++, i++) {
+    const X = k * 4, Y = j * 4, yc = Math.max(Y, PE + 2);
+    for (const L of room.lights) {
+      if (L.type === 'shaft') { const mx = L.x + L.w / 2, D = Math.max(0, Y - PE), d2 = (X - mx) ** 2 + (Y < PE ? (Y - L.y - 15) ** 2 * 1.6 : (D * 1.25 + 14) ** 2), q = 1 / (1 + d2 / 3600); T.ceu[i] += q * (Y < PE ? 1 : .35 + .65 * veLuz(X, yc, mx, PE + 1, L.w / 2, room.solid)); continue; }
+      const [al, , tam, som, sempre] = FONTES[L.type], d2 = (X - L.x) ** 2 + ((Y - L.y) * 1.25) ** 2, q = 1 / (1 + d2 / (al * al * .22)) * Math.max(0, 1 - d2 / (al * al * 5)); if (q < .01) continue;
+      const v = q * (1 - som + som * veLuz(X, yc, L.x, Math.max(L.y, PE + 2), tam, room.solid)); (L.type === 'forge' || L.type === 'fire' ? T.fogo : sempre ? T.fogo2 : T.lamp)[i] += v * FONTES[L.type][1][0];
+    }
+    const canto = d => 1 - Math.exp(-Math.max(0, d) / 16) ; // cantos recebem menos luz rebatida
+    T.ao[i] = (.5 + .5 * canto(X - 22)) * (.5 + .5 * canto(458 - X)) * (.6 + .4 * canto(258 - Y)) * (Y >= PE - 2 ? .62 + .38 * canto((Y - PE + 4) * 1.4) : .72 + .28 * canto((PE - Y) * 1.2)) * (Y < 30 ? .7 + Y / 100 : 1);
+  }
+  room.tr = T; room.lk = null; room.motes = []; const r = rng(99);
+  room.lights.forEach((L, i) => { if (L.type === 'shaft') for (let n = 0; n < 26; n++) room.motes.push({ L, u: r(), z: r(), v: r(), sp: .02 + r() * .05, ph: r() * 7, big: r() < .25 }); });
+}
+function ampliaTraco(room, k) { // leva a grade para a resolução do mapa de luz, sem degraus
+  const T = room.tr, w = RW * k, h = RH * k, o = { k, w, h };
+  for (const n of ['ceu', 'fogo', 'fogo2', 'lamp', 'ao']) { const s = T[n], d = o[n] = new Float32Array(w * h);
+    for (let j = 0, i = 0; j < h; j++) { const y = j / k / 4, y0 = y | 0, fy = y - y0; for (let q = 0; q < w; q++, i++) { const x = q / k / 4, x0 = x | 0, fx = x - x0, p = y0 * T.gw + x0; d[i] = (s[p] * (1 - fx) + s[p + 1] * fx) * (1 - fy) + (s[p + T.gw] * (1 - fx) + s[p + T.gw + 1] * fx) * fy; } } }
+  o.gr = new Float32Array(4096).map(() => Math.random() - .5); // grão invisível que evita faixas no degradê
+  [o.c, o.x] = mk(w, h); [o.sc, o.sx] = mk(w, h); [o.tc, o.tx] = mk(w, h); o.d = o.x.createImageData(w, h); o.sd = o.sx.createImageData(w, h); return room.lz = o;
+}
+function luzDaCasa() { // refeita duas vezes por segundo, conforme a hora anda, um pedaço por quadro para não engasgar
+  const k = nivelLuz() > 1 ? 1 : .5, id = k + '|' + Math.floor(CLOCK / 2); const mesma = room.lz?.k === k, o = mesma ? room.lz : ampliaTraco(room, k), agora = mesma && Math.abs(CLOCK - o.hora) < 12; // chegou agora no cômodo ou a hora pulou: tudo de uma vez
+  if (room.lk === id && o.pj >= o.h) return o; if (room.lk !== id && (o.pj === undefined || o.pj >= o.h || !agora)) { room.lk = id; o.pj = 0; o.hora = CLOCK; o.A = astro(); if (!agora) room.sol = o.A; }
+  const j0 = o.pj, j1 = o.pj = agora ? Math.min(o.h, j0 + Math.ceil(o.h / 10)) : o.h, A = o.A, n = DN.d, am = luzDia().amb, mi = (a, b) => a + (b - a) * n, { w, h } = o, d = o.d.data, s = o.sd.data;
+  const base = [.27, .275, .315].map((v, i) => mi(v * am[i] / 255, [.085, .10, .19][i])), ceu = [.5, .52, .57].map((v, i) => mi(v * am[i] / 255, [.05, .08, .2][i])), lam = .45 + .55 * n;
+  const jan = room.lights.filter(L => L.type === 'shaft').map(L => [L.x + L.w / 2 + A.lado * A.esc * 45, PE + A.esc * 45]), reb = A.lua ? .1 : .34, F = A.f, C = A.c;
+  for (let j = j0, i = j0 * w; j < j1; j++) { const Y = j / k; for (let q = 0; q < w; q++, i++) {
+    const X = q / k; let b = 0; for (const c of jan) { const dx = X - c[0], dy = (Y - c[1]) * 1.2; b += 1 / (1 + (dx * dx + dy * dy) / 5200); }
+    const so = Y > PE ? solEm(A, X, Y) * F : 0, ao = o.ao[i], f1 = o.fogo[i], f2 = o.fogo2[i], l = o.lamp[i] * lam, c0 = o.ceu[i], e = i * 4, g0 = o.gr[(i * 31 + j * 17) & 4095]; b *= reb * F * ao;
+    const r = base[0] * ao + ceu[0] * c0 * ao + b * C[0] + so * C[0] * 2.3 + f1 + f2 + l, g = base[1] * ao + ceu[1] * c0 * ao + b * C[1] * .86 + so * C[1] * 2.3 + f1 * .48 + f2 * .66 + l * .67, z = base[2] * ao + ceu[2] * c0 * ao + b * C[2] * .7 + so * C[2] * 2.3 + f1 * .2 + f2 * .36 + l * .36;
+    d[e] = 255 * (1 - Math.exp(-1.55 * r)) + g0; d[e + 1] = 255 * (1 - Math.exp(-1.55 * g)) + g0; d[e + 2] = 255 * (1 - Math.exp(-1.55 * z)) + g0; d[e + 3] = 255;
+    s[e] = 92 + C[0] * 52; s[e + 1] = 92 + C[1] * 48; s[e + 2] = 92 + C[2] * 36; s[e + 3] = so * 165;
+  } }
+  if (j1 < h) return o; room.sol = A;
+  o.x.putImageData(o.d, 0, 0); o.sx.putImageData(o.sd, 0, 0); o.x.globalCompositeOperation = 'lighter';
+  for (const L of room.lights) if (L.type === 'shaft') { const a = clamp(.25 + F * .75, 0, 1) * (A.lua ? .55 : .8); o.x.setTransform(k, 0, 0, k * .92, 0, 0); glow(o.x, L.x + L.w / 2, (L.y + 15) / .92, 34, A.lua ? '110,145,235' : '255,244,226', a); o.x.setTransform(1, 0, 0, 1, 0, 0); } // o vidro e a parede em volta
+  o.x.globalCompositeOperation = 'source-over'; return o;
+}
+let FEIXE = null;
+function feixe(cor) { // raio de luz no ar: miolo claro e bordas que somem
+  FEIXE ||= {}; if (FEIXE[cor]) return FEIXE[cor]; const [c, x] = mk(64, 128), d = x.createImageData(64, 128), [r, g, b] = cor.split(',');
+  for (let y = 0, i = 0; y < 128; y++) for (let q = 0; q < 64; q++, i += 4) { const u = (q + .5) / 32 - 1, v = y / 127; d.data[i] = r; d.data[i + 1] = g; d.data[i + 2] = b; d.data[i + 3] = 255 * macio(1 - Math.abs(u)) * macio(v * 7) * (1 - v) ** 1.25 * (.86 + .14 * Math.sin(q * .55)); }
+  x.putImageData(d, 0, 0); return FEIXE[cor] = c;
+}
+function raiosDaJanela(x, A) { // um feixe por vidro, do vidro até a mancha no chão
+  const im = feixe(A.lua ? '150,180,255' : '255,228,180'); x.imageSmoothingEnabled = true;
+  room.lights.forEach((L, j) => { if (L.type !== 'shaft') return; for (let i = 0; i < 4; i++) {
+    const lw = L.w / 2 + 9, x0 = L.x + (i & 1 ? L.w / 2 : 0) - 4.5, y0 = L.y + (i > 1 ? 22 : 8), D = (PE - y0) * A.esc, dx = A.lado * D, dy = PE + D - y0;
+    x.globalAlpha = A.f * (A.lua ? .22 : .34) * (.85 + .15 * Math.sin(t0 * .45 + i * 1.9 + j * 2.6)); x.save(); x.transform(lw / 64, 0, dx / 128, dy / 128, x0, y0); x.drawImage(im, 0, 0); x.restore();
+  } }); x.globalAlpha = 1;
+}
+// Brilho de câmera: o que está muito claro vaza um pouco de luz em volta. Só nos gráficos altos, refeito um quadro sim, outro não.
+let BLOOM = null, bloomN = 0;
+function brilhoDaTela(a) {
+  if (nivelLuz() < 2 || a <= 0) return; const w = Math.ceil(W / 6), h = Math.ceil(H / 6); if (!BLOOM || BLOOM[0].width !== w || BLOOM[0].height !== h) BLOOM = [...mk(w, h), ...mk(Math.ceil(w / 2), Math.ceil(h / 2))];
+  const [c, x, c2, x2] = BLOOM; if (bloomN++ % 2 === 0) { x.imageSmoothingEnabled = x2.imageSmoothingEnabled = true; x.globalCompositeOperation = 'source-over'; x.imageSmoothingQuality = 'medium'; x.drawImage(cv, 0, 0, w, h);
+  x.globalCompositeOperation = 'multiply'; x.drawImage(c, 0, 0); x.drawImage(c, 0, 0); x2.globalCompositeOperation = 'copy'; x2.drawImage(c, 0, 0, c2.width, c2.height); }
+  g.save(); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); g.imageSmoothingEnabled = true; g.globalCompositeOperation = 'screen'; g.globalAlpha = a; g.drawImage(c2, 0, 0, W, H); g.restore();
 }
 function poly(x, pts) { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) x.lineTo(p[0], p[1]); x.closePath(); }
 function lerp2(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
@@ -1236,80 +1323,6 @@ function glow(x, cx, cy, rad, col, a) { // o clarão é pintado uma vez por cor 
   if (!(rad > 0) || !(a > 0)) return; let c = BRILHOS.get(col);
   if (!c) { if (BRILHOS.size > 90) BRILHOS.clear(); const [o, y] = mk(64, 64), gr = y.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(.35, `rgba(${col},.55)`); gr.addColorStop(1, `rgba(${col},0)`); y.fillStyle = gr; y.fillRect(0, 0, 64, 64); BRILHOS.set(col, c = o); }
   const al = x.globalAlpha, li = x.imageSmoothingEnabled; x.globalAlpha = al * Math.min(1, a); x.imageSmoothingEnabled = true; x.drawImage(c, cx - rad, cy - rad, rad * 2, rad * 2); x.globalAlpha = al; x.imageSmoothingEnabled = li;
-}
-function blurInto(src, k) { // desfoque barato: reduz e amplia com suavização
-  const [s, sx] = mk(Math.ceil(RW / k), Math.ceil(RH / k)); sx.imageSmoothingEnabled = true; sx.drawImage(src, 0, 0, s.width, s.height);
-  const [o, ox] = mk(RW, RH); ox.imageSmoothingEnabled = true; ox.drawImage(s, 0, 0, RW, RH); return o;
-}
-function buildLight(room, lua) { // lua: mesma conta com o luar no lugar do sol (janelas azuis à noite)
-  const r = rng(99);
-  // 1) mapa de luz
-  const [lm, x] = mk(RW, RH);
-  x.fillStyle = AMB; x.fillRect(0, 0, RW, RH);
-  x.globalCompositeOperation = 'lighter';
-  glow(x, 240, 150, 280, '80,62,48', .7); // rebatimento quente geral
-  // manchas de sol no chão, com sombra da cruz da janela e folhas lá fora
-  const [pc, px2] = mk(RW, RH);
-  for (const L of room.lights) if (L.type === 'shaft') {
-    const { top, patch } = shaftGeom(L);
-    px2.fillStyle = lua ? 'rgba(88,116,196,.7)' : 'rgba(255,196,120,1)'; poly(px2, patch); px2.fill();
-    px2.globalCompositeOperation = 'destination-out';
-    const mid = (a, b) => lerp2(a, b, .5);
-    px2.lineWidth = 3; px2.strokeStyle = '#000';
-    px2.beginPath(); const m1 = mid(patch[0], patch[1]), m2 = mid(patch[3], patch[2]); px2.moveTo(m1[0], m1[1]); px2.lineTo(m2[0], m2[1]); px2.stroke();
-    px2.beginPath(); const m3 = mid(patch[0], patch[3]), m4 = mid(patch[1], patch[2]); px2.moveTo(m3[0], m3[1]); px2.lineTo(m4[0], m4[1]); px2.stroke();
-    for (let i = 0; i < 26; i++) { const t = lerp2(lerp2(patch[0], patch[1], r()), lerp2(patch[3], patch[2], r()), r()); px2.fillStyle = `rgba(0,0,0,${.25 + r() * .45})`; px2.beginPath(); px2.ellipse(t[0], t[1], 2 + r() * 5, 1.5 + r() * 3, r() * 3, 0, 7); px2.fill(); }
-    px2.globalCompositeOperation = 'source-over';
-    // parede iluminada em volta da janela
-    glow(x, L.x + L.w / 2, L.y + 18, 46, lua ? '110,140,230' : '255,190,120', .35);
-    x.fillStyle = lua ? '#8aa0d8' : '#ffffff'; x.fillRect(L.x - 4, L.y - 4, L.w + 8, 38); // a própria janela fica clara
-  }
-  const pcB = blurInto(pc, 3);
-  x.globalAlpha = .55; x.drawImage(pc, 0, 0); x.globalAlpha = .75; x.drawImage(pcB, 0, 0); x.globalAlpha = 1;
-  for (const L of room.lights) {
-    if (L.type === 'fire') glow(x, L.x, L.y, 150, '255,130,50', .95);
-    if (L.type === 'forge') glow(x, L.x, L.y, 90, '255,110,40', .8);
-    if (L.type === 'candle') glow(x, L.x, L.y, 55, '255,180,100', .7);
-    if (L.type === 'lamp') glow(x, L.x, L.y, 75, '255,186,110', .8);
-  }
-  x.globalCompositeOperation = 'source-over';
-  // oclusão: cantos e pé das paredes mais escuros
-  const occ = (x0, y0, x1, y1, a) => { const gr = x.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(0,0,10,${a})`); gr.addColorStop(1, 'rgba(0,0,10,0)'); x.fillStyle = gr; x.fillRect(0, 0, RW, RH); };
-  x.globalCompositeOperation = 'multiply';
-  occ(0, 96, 0, 126, .35); occ(24, 0, 70, 0, .45); occ(456, 0, 410, 0, .45); occ(0, 254, 0, 220, .4);
-  x.globalCompositeOperation = 'source-over';
-  room[lua ? 'lightMapN' : 'lightMap'] = lm;
-  // 2) bloom: só o que é muito claro
-  const [bl, bx] = mk(RW, RH);
-  bx.globalAlpha = .9; bx.drawImage(pc, 0, 0);
-  for (const L of room.lights) {
-    if (L.type === 'shaft') { bx.fillStyle = lua ? '#4a62a8' : '#ffd59a'; bx.fillRect(L.x, L.y, L.w, 30); }
-    if (L.type === 'fire') glow(bx, L.x, L.y - 6, 30, '255,170,70', 1);
-    if (L.type === 'forge') glow(bx, L.x, L.y, 18, '255,140,60', 1);
-    if (L.type === 'candle' || L.type === 'lamp') glow(bx, L.x, L.y, 10, '255,220,150', 1);
-  }
-  room[lua ? 'bloomN' : 'bloom'] = blurInto(blurInto(bl, 4), 2);
-  if (lua) { const [c, l] = mk(RW, RH); for (const L of room.lights) if (L.type === 'shaft') glow(l, L.x + 40, 90, 110, '130,160,255', .1); room.fogN = c; return; } // raios e poeira são os mesmos
-  // 3) raios volumétricos (janela -> chão)
-  const [rv, rx] = mk(RW, RH);
-  for (const L of room.lights) if (L.type === 'shaft') {
-    const { top, patch } = shaftGeom(L);
-    for (let k = 0; k < 5; k++) { // feixes paralelos com intensidades diferentes
-      const t0k = k / 5, t1k = (k + 1) / 5;
-      const a0 = lerp2(top[3], top[2], t0k), a1 = lerp2(top[3], top[2], t1k), b0 = lerp2(patch[3], patch[2], t0k), b1 = lerp2(patch[3], patch[2], t1k);
-      const gr = rx.createLinearGradient(a0[0], a0[1], b0[0], b0[1]);
-      const s = .16 + r() * .16; gr.addColorStop(0, `rgba(255,214,150,${s})`); gr.addColorStop(.7, `rgba(255,190,120,${s * .45})`); gr.addColorStop(1, 'rgba(255,180,110,0)');
-      rx.fillStyle = gr; poly(rx, [a0, a1, b1, b0]); rx.fill();
-    }
-  }
-  room.rays = blurInto(rv, 3);
-  // 4) névoa quente perto das janelas e fria no chão
-  const [fg, fx] = mk(RW, RH);
-  for (const L of room.lights) if (L.type === 'shaft') glow(fx, L.x + 40, 90, 110, '255,200,140', .14);
-  const gfl = fx.createLinearGradient(0, 160, 0, 260); gfl.addColorStop(0, 'rgba(90,120,150,0)'); gfl.addColorStop(1, 'rgba(90,120,150,.10)'); fx.fillStyle = gfl; fx.fillRect(0, 0, RW, RH);
-  room.fog = fg; [room.lmix] = mk(RW, RH); room.lmk = -1;
-  room.motes = [];
-  for (const L of room.lights) if (L.type === 'shaft') { const { top, patch } = shaftGeom(L); for (let i = 0; i < 26; i++) room.motes.push({ a: top[3], b: top[2], c: patch[3], d: patch[2], u: r(), v: r(), sp: .02 + r() * .05, ph: r() * 7, big: r() < .25 }); }
 }
 // o fogo entra na ordem de profundidade: quem passa na frente encobre as chamas
 function chamasNaFila(list) {
@@ -1322,33 +1335,32 @@ function chamasNaFila(list) {
   } });
 }
 function drawLights(x, dt) {
-  x.save();
-  // sombra/luz do ambiente
-  const lk = Math.round(DN.d * 8) / 8; if (room.lmk !== lk) { const m = room.lmix.getContext('2d'); m.globalAlpha = 1; m.drawImage(room.lightMap, 0, 0); m.globalAlpha = lk; m.drawImage(room.lightMapN, 0, 0); room.lmk = lk; } // mistura só quando a hora muda
-  x.globalCompositeOperation = 'multiply'; x.drawImage(room.lmix, 0, 0); const LD = luzDia(); x.globalAlpha = .75; x.fillStyle = `rgb(${LD.amb})`; x.fillRect(0, 0, RW, RH); x.globalAlpha = 1; if (DN.d > .01) escurece(x, .72, 0, 0, RW, RH);
+  const o = luzDaCasa(), A = room.sol, LD = luzDia(); x.save(); x.imageSmoothingEnabled = true;
+  let mapa = o.c;
+  if (DN.d > .01) { // à noite, o clarão do Kael (e os esporos da Lira) entra na mesma conta de luz
+    const y = o.tx; y.setTransform(1, 0, 0, 1, 0, 0); y.globalCompositeOperation = 'copy'; y.drawImage(o.c, 0, 0); y.globalCompositeOperation = 'lighter'; y.setTransform(o.k, 0, 0, o.k, 0, 0);
+    glow(y, P.x, P.y - 12, 50 + 46 * LUZ + Math.sin(t0 * 1.7) * 2 * LUZ, LUZ > .5 ? '196,210,130' : '150,150,150', (.26 + .4 * LUZ) * DN.d); mapa = o.tc;
+  }
+  x.globalCompositeOperation = 'multiply'; x.drawImage(mapa, 0, 0, RW, RH);
   // tremulação do fogo e das velas
   x.globalCompositeOperation = 'lighter'; drawEsporos(x, 0, 0);
   for (const L of room.lights) {
-    const f = Math.sin(t0 * 9 + L.x) * .5 + Math.sin(t0 * 23 + L.y) * .3, boost = 1 + DN.n * 1.1;
-    if (L.type === 'fire') glow(x, L.x, L.y - 4, 70 + f * 8, '255,120,40', (.10 + f * .03) * boost);
-    if (L.type === 'forge') glow(x, L.x, L.y, 40 + f * 5, '255,100,30', (.09 + f * .03) * boost);
-    if (L.type === 'candle' || L.type === 'lamp') glow(x, L.x, L.y, 16 + f * 2, '255,200,120', (.14 + f * .03) * boost);
+    const f = Math.sin(t0 * 9 + L.x) * .5 + Math.sin(t0 * 23 + L.y) * .3, boost = 1 + DN.n * .8;
+    if (L.type === 'fire') { glow(x, L.x, L.y - 4, 74 + f * 8, '255,120,40', (.09 + f * .03) * boost); glow(x, L.x, L.y - 6, 26 + f * 3, '255,170,80', .2); }
+    if (L.type === 'forge') { glow(x, L.x, L.y, 42 + f * 5, '255,100,30', (.08 + f * .03) * boost); glow(x, L.x, L.y, 15, '255,150,70', .2); }
+    if (L.type === 'candle' || L.type === 'lamp') { glow(x, L.x, L.y, 18 + f * 2, '255,200,120', (.12 + f * .03) * boost); glow(x, L.x, L.y, 5, '255,236,190', .3); }
   }
-  // raios volumétricos que respiram e bloom
-  x.globalCompositeOperation = 'screen';
-  x.globalAlpha = clamp((.85 + Math.sin(t0 * .7) * .12) * (1 - DN.d) * (.3 + LD.raios * .8), 0, 1); x.drawImage(room.rays, 0, 0);
-  if (DN.d > .05) { x.globalAlpha = .5 * DN.d; if (!room.luar) { const [c, l] = mk(room.rays.width, room.rays.height); l.filter = 'hue-rotate(185deg) saturate(.8)'; l.drawImage(room.rays, 0, 0); room.luar = c; } x.drawImage(room.luar, 0, 0, RW, RH); } // luar pela janela
-  x.globalAlpha = .55 * (1 - DN.d); x.drawImage(room.bloom, 0, 0); if (DN.d > 0) { x.globalAlpha = .55 * DN.d; x.drawImage(room.bloomN, 0, 0); }
-  x.globalAlpha = 1 - DN.d; x.drawImage(room.fog, 0, 0); if (DN.d > 0) { x.globalAlpha = DN.d; x.drawImage(room.fogN, 0, 0); } x.globalAlpha = 1;
+  // luz direta, raios no ar e o vidro claro
+  x.globalCompositeOperation = 'color-dodge'; x.drawImage(o.sc, 0, 0, RW, RH); x.globalCompositeOperation = 'screen'; // o que é preto continua preto no sol
+  if (A.f > .02) raiosDaJanela(x, A);
+  for (const L of room.lights) if (L.type === 'shaft') glow(x, L.x + L.w / 2, L.y + 15, 40, A.lua ? '120,150,240' : LD.sol.join(','), (A.lua ? .18 : .22) * (.3 + .7 * A.f));
+  // poeira que só aparece quando atravessa a luz
+  x.globalCompositeOperation = 'lighter';
+  if (A.f > .02) for (const p of room.motes) {
+    p.v = (p.v + p.sp * dt) % 1; const D = (PE - p.L.y - 26 * p.z - 2) * A.esc, X = p.L.x + (p.u + Math.sin(t0 * .6 + p.ph) * .03) * p.L.w + A.lado * D * p.v, y0 = p.L.y + 2 + 26 * p.z, Y = y0 + (PE + D - y0) * p.v;
+    const a = (.5 + Math.sin(t0 * 2.3 + p.ph) * .35) * Math.sin(p.v * Math.PI) * A.f; glow(x, X, Y, p.big ? 2.6 : 1.5, A.lua ? '190,210,255' : '255,236,190', a * (p.big ? .55 : .9));
+  }
   x.restore();
-  // poeira dourada flutuando dentro dos raios
-  for (const p of room.motes) {
-    p.v = (p.v + p.sp * dt) % 1; const u = p.u + Math.sin(t0 * .6 + p.ph) * .03;
-    const q = lerp2(lerp2(p.a, p.b, u), lerp2(p.c, p.d, u), p.v);
-    const a = (.45 + Math.sin(t0 * 2.3 + p.ph) * .35) * Math.sin(p.v * Math.PI);
-    if (p.big) { x.fillStyle = `rgba(${DN.d > .5 ? '150,180,255' : '255,220,150'},${a * .25})`; x.fillRect(q[0] - 1, q[1] - 1, 3, 3); }
-    x.fillStyle = DN.d > .5 ? `rgba(200,215,255,${a * .6})` : `rgba(255,240,200,${a})`; x.fillRect(q[0] | 0, q[1] | 0, 1, 1);
-  }
   for (const p of dust) { // brasas da lareira
     if (room !== rooms.baixo) break;
     p.y -= p.vy * dt * 2; p.x += Math.sin(t0 * 3 + p.ph) * .15; if (p.y < 30) { p.y = 84; p.x = 60 + Math.random() * 20; }
@@ -1358,11 +1370,11 @@ function drawLights(x, dt) {
   sparks = sparks.filter(s => (s.l -= dt) > 0);
   for (const s of sparks) { s.vy += 160 * dt; s.x += s.vx * dt; s.y += s.vy * dt; R(x, s.l > .3 ? '#fff0a0' : '#ff8a2a', s.x, s.y, 1, 1); }
   // gradação de cor: realce quente em cima à esquerda, frio embaixo à direita, vinheta funda
-  x.save(); x.globalCompositeOperation = LEVE ? 'source-over' : 'soft-light'; if (LEVE) x.globalAlpha = .3;
-  const cg = x.createLinearGradient(0, 0, RW, RH); cg.addColorStop(0, `rgba(${DN.d > .5 ? [120, 150, 235] : LD.sol},.45)`); cg.addColorStop(1, `rgba(${LD.somb},.5)`); x.fillStyle = cg; x.fillRect(0, 0, RW, RH);
+  x.save(); const leve = nivelLuz() < 2; x.globalCompositeOperation = leve ? 'source-over' : 'soft-light'; if (leve) x.globalAlpha = .22;
+  const cg = x.createLinearGradient(0, 0, RW, RH); cg.addColorStop(0, `rgba(${DN.d > .5 ? [120, 150, 235] : LD.sol},.3)`); cg.addColorStop(1, `rgba(${LD.somb},.35)`); x.fillStyle = cg; x.fillRect(0, 0, RW, RH);
   x.restore();
   const vg = x.createRadialGradient(RW / 2, RH / 2 - 10, 110, RW / 2, RH / 2, 290);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,4,10,.6)');
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(4,4,10,.42)');
   x.fillStyle = vg; x.fillRect(0, 0, RW, RH);
 }
 // Na luta, no toque, a câmera fica parada: o cenário é desenhado uma vez numa foto e, a cada quadro, só os
@@ -1394,7 +1406,7 @@ function render(dt) {
   for (const k in NPC) { const n = NPC[k]; if (n.room === P.room) list.push({ y: n.y, f: () => drawNPC(g, n) }); }
   list.push({ y: P.y, f: () => drawKael(g) }); for (const f of FOL) list.push(naFila(f)); chamasNaFila(list); listaImpactos(list);
   list.sort((a, b) => a.y - b.y).forEach(e => e.f());
-  drawLights(g, dt); desenhaGuia(g);
+  drawLights(g, dt); brilhoDaTela(.2 + DN.d * .08); desenhaGuia(g);
   g.restore();
 }
 
@@ -2583,22 +2595,22 @@ function renderVila(dt) {
   g.globalAlpha = .9; g.drawImage(V.fog, -fo, VH - 140); g.drawImage(V.fog, VW - fo, VH - 140); g.globalAlpha = .6; g.drawImage(V.fog, fo * .6 - VW, VH - 120); g.drawImage(V.fog, fo * .6, VH - 120); g.globalAlpha = 1;
   g.restore();
   // sombras de nuvens que passam
-  g.save(); if (LEVE) V.nuvemLeve ||= sombraDeNuvem(V.cloud); else g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1 - DN.d;
+  g.save(); const leve = nivelLuz() < 2; g.imageSmoothingEnabled = true; if (leve) V.nuvemLeve ||= sombraDeNuvem(V.cloud); else g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1 - DN.d;
   const ox = ((t0 * 9 - cx) % 512 + 512) % 512 - 512, oy = ((t0 * 3 - cy) % 512 + 512) % 512 - 512;
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.drawImage(LEVE ? V.nuvemLeve : V.cloud, ox + i * 512, oy + j * 512);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.drawImage(leve ? V.nuvemLeve : V.cloud, ox + i * 512, oy + j * 512);
   g.restore();
   // luz do período: cor do ambiente, raios, brilho do lado do sol e contraste
   const L = luzDia(), sunK = (1 - DN.d), lado = sunInfo().slope < 0 ? 1 : 0, sx0 = lado * W, ox0 = W - sx0;
   g.save();
   g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${L.amb})`; g.fillRect(0, 0, W, H);
-  if (LEVE) { g.restore(); luzLeve(L, sunK, sx0, ox0); return nightVila(); }
+  if (leve) { g.restore(); luzLeve(L, sunK, sx0, ox0); return nightVila(); }
   g.globalCompositeOperation = 'screen'; drawSunRays(sunK * L.raios); g.globalAlpha = 1;
   glow(g, sx0, -20, W * .72, L.sol.join(','), L.forca * sunK);
-  g.globalCompositeOperation = LEVE ? 'source-over' : 'soft-light'; const fc = LEVE ? .28 : 1;
+  g.globalCompositeOperation = 'soft-light'; const fc = .85;
   const cg = g.createLinearGradient(sx0, 0, ox0, H); cg.addColorStop(0, `rgba(${L.sol},${.6 * sunK * fc})`); cg.addColorStop(.55, 'rgba(128,128,128,0)'); cg.addColorStop(1, `rgba(${L.somb},${.75 * sunK * fc})`); g.fillStyle = cg; g.fillRect(0, 0, W, H);
   g.restore();
   nightVila();
-  const vgr = g.createRadialGradient(W / 2, H / 2, 140, W / 2, H / 2, 310); vgr.addColorStop(0, 'rgba(0,0,0,0)'); vgr.addColorStop(1, `rgba(${L.somb},${.42 + DN.d * .12})`); g.fillStyle = vgr; g.fillRect(0, 0, W, H);
+  const vgr = g.createRadialGradient(W / 2, H / 2, 140, W / 2, H / 2, 310); vgr.addColorStop(0, `rgba(${L.somb.map(v => v * .6 | 0)},0)`); vgr.addColorStop(1, `rgba(${L.somb.map(v => v * .6 | 0)},${.34 + DN.d * .1})`); g.fillStyle = vgr; g.fillRect(0, 0, W, H); brilhoDaTela(.16 + DN.d * .12);
 }
 let VEU = null;
 function luzLeve(L, sunK, sx0, ox0) {
@@ -2607,7 +2619,7 @@ function luzLeve(L, sunK, sx0, ox0) {
   g = x; drawSunRays(sunK * L.raios); g = tela; x.globalAlpha = 1;
   const r0 = W * .72, br = x.createRadialGradient(sx0, -20, 0, sx0, -20, r0), f = L.forca * sunK; br.addColorStop(0, `rgba(${L.sol},${f})`); br.addColorStop(.35, `rgba(${L.sol},${f * .55})`); br.addColorStop(1, `rgba(${L.sol},0)`); x.fillStyle = br; x.fillRect(0, 0, W, H);
   const cg = x.createLinearGradient(sx0, 0, ox0, H); cg.addColorStop(0, `rgba(${L.sol},${.17 * sunK})`); cg.addColorStop(.55, 'rgba(128,128,128,0)'); cg.addColorStop(1, `rgba(${L.somb},${.21 * sunK})`); x.fillStyle = cg; x.fillRect(0, 0, W, H);
-  const vg = x.createRadialGradient(W / 2, H / 2, 140, W / 2, H / 2, Math.max(310, W * .46)); vg.addColorStop(0, `rgba(${L.somb},0)`); vg.addColorStop(1, `rgba(${L.somb},${.42 + DN.d * .12})`); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  const vg = x.createRadialGradient(W / 2, H / 2, 140, W / 2, H / 2, Math.max(310, W * .46)); vg.addColorStop(0, `rgba(${L.somb},0)`); vg.addColorStop(1, `rgba(${L.somb.map(v => v * .6 | 0)},${.34 + DN.d * .1})`); x.fillStyle = vg; x.fillRect(0, 0, W, H);
   g.save(); g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, W, H); g.restore();
 }
 
@@ -2623,9 +2635,10 @@ let BEAM = null; const BEAMS = [];
 function sunInfo() { const h = hourF(), k = clamp((h - 5.8) / 13, 0, 1); return { slope: (h - 12.2) / 6 * .85, up: Math.max(0, Math.sin(Math.PI * k)), warm: 1 - Math.min(1, Math.abs(h - 12.2) / 6.5) }; }
 function drawSunRays(sunK) {
   if (!BEAM) {
-    const [c, x] = mk(32, 256), r = rng(77);
-    for (let v = 0; v < 256; v++) { const a = (.55 + .45 * Math.sin(v * .07 + r() * .4)) * (v < 40 ? v / 40 : 1) * (v > 200 ? (256 - v) / 56 : 1); const gr = x.createLinearGradient(0, 0, 32, 0); gr.addColorStop(0, 'rgba(255,230,170,0)'); gr.addColorStop(.5, `rgba(255,226,160,${.75 * a})`); gr.addColorStop(1, 'rgba(255,230,170,0)'); x.fillStyle = gr; x.fillRect(0, v, 32, 1); }
-    BEAM = c; const r2 = rng(91); for (let X = -400; X < VW + 400; X += 70 + r2() * 90) BEAMS.push({ x: X, w: 14 + r2() * 40, a: .5 + r2() * .6, ph: r2() * 7 });
+    const [c, x] = mk(64, 256), d = x.createImageData(64, 256);
+    for (let v = 0, i = 0; v < 256; v++) for (let q = 0; q < 64; q++, i += 4) { const u = (q + .5) / 32 - 1; d.data[i] = 255; d.data[i + 1] = 236; d.data[i + 2] = 196; d.data[i + 3] = 255 * .5 * macio(1 - Math.abs(u)) * (.8 + .2 * Math.sin(q * .5 + v * .012)) * macio(v / 60) * macio((256 - v) / 110); }
+    x.putImageData(d, 0, 0);
+    BEAM = c; const r2 = rng(91); for (let X = -400; X < VW + 400; X += 70 + r2() * 90) BEAMS.push({ x: X, w: 26 + r2() * 62, a: .45 + r2() * .55, ph: r2() * 7 });
   }
   const S = sunInfo(), k = sunK * Math.min(1, .35 + S.up * .9); if (S.up < .03) return;
   const cx = cam.x, cy = cam.y, yref = 420;
@@ -2633,7 +2646,7 @@ function drawSunRays(sunK) {
     const sx = b.x - cx + S.slope * (cy - yref); // posição na tela no topo
     if (sx + S.slope * H < -60 && sx < -60) continue; if (sx > W + 60 && sx + S.slope * H > W + 60) continue;
     g.globalAlpha = Math.min(1, b.a * k * (.8 + .2 * Math.sin(t0 * .4 + b.ph)));
-    g.save(); g.transform(b.w / 32, 0, S.slope, 1, sx, 0); g.drawImage(BEAM, 0, 0, 32, 256, 0, -20, 32, H + 40); g.restore();
+    g.save(); g.imageSmoothingEnabled = true; g.transform(b.w / 64, 0, S.slope, 1, sx, 0); g.drawImage(BEAM, 0, 0, 64, 256, 0, -20, 64, H + 40); g.restore();
   }
 }
 // lanternas de papel que sobem da praça nas noites de festival, e luzes mágicas
@@ -2657,13 +2670,13 @@ const DN = { d: 0, dusk: 0, n: 0 }; // n = noite de verdade; d e dusk = o que a 
 const LUZES = [
   [0, [255, 255, 255], [90, 120, 200], 0, 0, [6, 10, 34], .22],
   [4.6, [255, 255, 255], [90, 120, 200], 0, 0, [6, 10, 34], .22],
-  [5.8, [232, 214, 236], [255, 146, 170], .26, .18, [34, 30, 86], .30],
-  [7.2, [255, 224, 192], [255, 180, 104], .28, .4, [46, 30, 84], .44],
-  [9.5, [255, 247, 234], [255, 220, 158], .16, .35, [18, 30, 68], .46],
-  [12.5, [255, 255, 255], [255, 250, 226], .09, .3, [12, 26, 52], .50],
-  [15.5, [255, 238, 210], [255, 200, 114], .28, .8, [34, 28, 68], .46],
-  [17.6, [255, 200, 142], [255, 132, 52], .50, 1.2, [62, 22, 72], .46],
-  [18.8, [240, 186, 186], [255, 94, 82], .40, .55, [54, 22, 84], .36],
+  [5.8, [226, 214, 236], [255, 160, 160], .22, .16, [30, 32, 70], .30],
+  [7.2, [255, 230, 204], [255, 192, 124], .24, .34, [34, 36, 72], .44],
+  [9.5, [255, 249, 238], [255, 226, 172], .14, .28, [20, 32, 62], .46],
+  [12.5, [255, 255, 252], [255, 250, 230], .08, .18, [14, 28, 50], .50],
+  [15.5, [255, 242, 218], [255, 210, 136], .20, .5, [26, 32, 58], .47],
+  [17.6, [255, 212, 162], [255, 158, 80], .34, .72, [40, 34, 62], .46],
+  [18.8, [236, 192, 190], [255, 124, 92], .28, .34, [36, 30, 70], .36],
   [20, [222, 214, 246], [150, 120, 224], .18, .1, [18, 16, 54], .26],
   [21.4, [255, 255, 255], [90, 120, 200], 0, 0, [6, 10, 34], .22],
   [24, [255, 255, 255], [90, 120, 200], 0, 0, [6, 10, 34], .22],
@@ -2726,10 +2739,28 @@ function nightTint(k = 1) { const d = DN.d * k; return `rgb(${Math.round(255 - 1
 // ---------- Luz do grupo à noite: um clarão fraco sempre, e os esporos da Lira depois que ela ensina a magia ----------
 let LUZ = 0, NOITE = null; const ESPOROS = [];
 const grupo = () => [P, ...(room.outdoor ? FOL : [])];
-function escurece(x, k, ox, oy, w, h) { // multiplica a noite sobre a cena, com a claridade em volta de cada um
-  const e = LEVE ? .25 : 1, lw = Math.ceil(w * e), lh = Math.ceil(h * e); if (!NOITE || NOITE[0].width !== lw || NOITE[0].height !== lh) NOITE = mk(lw, lh);
-  const [c, n] = NOITE; n.setTransform(e, 0, 0, e, 0, 0); n.globalCompositeOperation = 'source-over'; n.fillStyle = nightTint(k); n.fillRect(0, 0, w + 4, h + 4); n.globalCompositeOperation = 'lighter';
-  const gr = grupo(), raio = 50 + 46 * LUZ + Math.sin(t0 * 1.7) * 2 * LUZ;
+function lampiao(L) { // clarão de uma luz da rua no chão, traçado uma vez: casas, barracas, bancos e troncos fazem sombra
+  if (L.traco) return L.traco; const R0 = L.lamp ? 112 : L.r * 1.7, e = .5, w = Math.ceil(R0 * 2 * e), h = Math.ceil(w * .7), Y0 = L.y + (L.lamp ? 46 : L.win ? 30 : 8), [c, x] = mk(w, h), d = x.createImageData(w, h), cor = L.c.split(','), perto = [], simples = nivelLuz() < 1;
+  if (!simples) { for (const r of room.solid) if (r[0] < L.x + R0 && r[0] + r[2] > L.x - R0 && r[1] < Y0 + R0 && r[1] + r[3] > Y0 - R0) perto.push(r); for (const t of TREES) if (room === rooms.vila && Math.abs(t.x - L.x) < R0 && Math.abs(t.y - Y0) < R0 && Math.abs(t.x - L.x) > 6) perto.push([t.x - 4, t.y - 5, 8, 5]); }
+  for (let j = 0, i = 0; j < h; j++) for (let q = 0; q < w; q++, i += 4) {
+    const dx = (q + .5) / e - R0, dy = ((j + .5) / h * 2 - 1) * R0 * .7, n = Math.hypot(dx, dy / .7) / R0; if (n >= 1) continue;
+    const a = (1 / (1 + n * n * 7) - .125) / .875 * macio((1 - n) * 3), v = perto.length && a > .02 ? .3 + .7 * veLuz(L.x + dx, Y0 + dy, L.x, Y0, 3.5, perto, 5) : 1;
+    d.data[i] = cor[0]; d.data[i + 1] = cor[1]; d.data[i + 2] = cor[2]; d.data[i + 3] = 255 * Math.max(0, a) * v; }
+  x.putImageData(d, 0, 0); return L.traco = { c, R: R0, Y: Y0 };
+}
+function acesa(L, h) { // quanto a luz está acesa a esta hora
+  if (L.lamp) return lampOn(L);
+  if (L.win || L.door) return +(L.tavern ? (h > 16 || h < 2.5) : ((h >= 17 && h < 22.5) || (h >= 5 && h < 7) || (L.idx % 4 === 0 && (h >= 22.5 || h < 1))));
+  return 1;
+}
+function escurece(x, k, ox, oy, w, h) { // multiplica a noite sobre a cena, com a claridade de cada luz e em volta de cada um
+  const e = LEVE ? .25 : .5, lw = Math.ceil(w * e), lh = Math.ceil(h * e); if (!NOITE || NOITE[0].width !== lw || NOITE[0].height !== lh) NOITE = mk(lw, lh);
+  const [c, n] = NOITE; n.setTransform(e, 0, 0, e, 0, 0); n.globalCompositeOperation = 'source-over'; n.fillStyle = nightTint(k); n.fillRect(0, 0, w + 4, h + 4); n.globalCompositeOperation = 'lighter'; n.imageSmoothingEnabled = true;
+  const gr = grupo(), raio = 50 + 46 * LUZ + Math.sin(t0 * 1.7) * 2 * LUZ, H0 = hourF();
+  for (const L of room.nl || []) { if (L.x < ox - 130 || L.x > ox + w + 130 || L.y < oy - 130 || L.y > oy + h + 130) continue; const on = acesa(L, H0); if (!on) continue;
+    const t = lampiao(L), f = 1 + Math.sin(t0 * 7 + L.x) * .03 + Math.sin(t0 * 17 + L.y) * .02; n.globalAlpha = Math.min(1, (L.lamp ? .95 : L.a * 1.1) * on * DN.d * f); n.drawImage(t.c, L.x - ox - t.R, t.Y - oy - t.R * .7, t.R * 2, t.R * 1.4); n.globalAlpha = 1;
+    glow(n, L.x - ox, L.y - oy, L.lamp ? 46 : L.r * 1.1, L.c, .7 * on * DN.d); }
+  if (P.room === 'vila') { for (const a of AG) if (!a.hidden && (a.lantern || a.orb)) glow(n, a.x - ox + (a.lantern ? a.flip ? -9 : 7 : 0), a.y - oy - 8, 62, a.lantern ? '255,196,120' : a.orbC, .7 * DN.d); glow(n, FX - ox, FY - oy, 90, '110,180,235', .3 * DN.d); }
   gr.forEach((o, i) => glow(n, o.x - ox, o.y - 12 - oy, raio * (i ? .8 : 1), LUZ > .5 ? '196,210,130' : '150,150,150', (.42 + .4 * LUZ) * DN.d * (i ? .55 : 1)));
   x.save(); x.imageSmoothingEnabled = true; x.globalCompositeOperation = 'multiply'; x.drawImage(c, 0, 0, lw / e, lh / e); x.restore();
 }
@@ -2740,7 +2771,7 @@ function drawEsporos(x, ox, oy) { // cada esporo flutua em volta do dono e se at
     const an = t0 * e.v * (k % 2 ? 1 : -1) + e.ph, tx = o.x + Math.cos(an) * e.r, ty = o.y - 15 + Math.sin(an * 1.3) * e.r * .62 + Math.sin(t0 * 1.1 + e.ph) * 3;
     if (Math.hypot(tx - e.x, ty - e.y) > 140) { e.x = tx; e.y = ty; } e.x += (tx - e.x) * .06; e.y += (ty - e.y) * .06;
     const p = a * (.6 + .4 * Math.sin(t0 * 2.3 + e.ph * 3)), X = e.x - ox, Y = e.y - oy;
-    glow(x, X, Y, 5 + e.s * 3, k % 4 ? "190,255,120" : "255,226,130", .36 * p); x.fillStyle = `rgba(246,255,206,${p})`; x.fillRect(Math.round(X), Math.round(Y), e.s, e.s);
+    glow(x, X, Y, 5 + e.s * 3, k % 4 ? "190,255,120" : "255,226,130", .36 * p); glow(x, X, Y, .9 + e.s * .7, '246,255,206', p);
   } });
 }
 function falaDaLuz() { // na primeira noite com o grupo, a Lira mostra a magia
@@ -2765,21 +2796,19 @@ function nightVila() { // escurece o mundo e acende postes, janelas e vaga-lumes
   for (const L of room.nl || []) { // o chão recebe a luz de postes, janelas e portas
     if (L.x < cx - 90 || L.x > cx + W + 90 || L.y < cy - 90 || L.y > cy + H + 40) continue;
     const on = L.lamp ? lampOn(L) : (h >= 17 || h < 1) ? 1 : 0; if (!on) continue;
-    g.save(); g.translate(L.x - cx, L.y - cy + (L.lamp ? 46 : 26)); g.scale(1, .46); glow(g, 0, 0, L.lamp ? 62 : 38, '255,166,72', (L.lamp ? .34 : .2) * dd * on); g.restore();
+    g.save(); g.translate(L.x - cx, L.y - cy + (L.lamp ? 46 : 26)); g.scale(1, .46); glow(g, 0, 0, L.lamp ? 62 : 38, '255,166,72', (L.lamp ? .13 : .1) * dd * on); g.restore();
   }
   for (const L of room.nl || []) {
     if (L.x < cx - 80 || L.x > cx + W + 80 || L.y < cy - 80 || L.y > cy + H + 80) continue;
-    let on = 1;
-    if (L.win || L.door) on = L.tavern ? (h > 16 || h < 2.5) : ((h >= 17 && h < 22.5) || (h >= 5 && h < 7) || (L.idx % 4 === 0 && (h >= 22.5 || h < 1)));
-    if (L.lamp) on = lampOn(L);
+    const on = acesa(L, h);
     if (!on) continue;
     const f = (1 + Math.sin(t0 * 7 + L.x) * .04 + Math.sin(t0 * 17 + L.y) * .03) * on;
     if (L.win) { g.fillStyle = `rgba(255,${L.tavern ? 190 : 170},90,${.75 * d})`; g.fillRect(L.win[0] - cx, L.win[1] - cy, L.win[2], L.win[3]); }
-    glow(g, L.x - cx, L.y - cy, L.r * f, L.c, L.a * dd * f);
-    if (L.lamp) { glow(g, L.x - cx, L.y - cy + 46, 34, '255,170,90', .26 * dd * on); glow(g, L.x - cx, L.y - cy, 8, '255,240,200', .85 * on); for (let m = 0; m < 3; m++) { const an = t0 * (2 + m) + m * 2 + L.x; g.fillStyle = `rgba(255,240,200,${.6 * dd})`; g.fillRect(L.x - cx + Math.cos(an) * (5 + m * 2), L.y - cy + Math.sin(an * 1.3) * 4, 1, 1); } }
+    glow(g, L.x - cx, L.y - cy, L.r * f, L.c, L.a * .5 * dd * f);
+    if (L.lamp) { glow(g, L.x - cx, L.y - cy, 17, '255,205,130', .4 * dd * on); glow(g, L.x - cx, L.y - cy, 7, '255,240,200', .85 * on); for (let m = 0; m < 3; m++) { const an = t0 * (2 + m) + m * 2 + L.x; g.fillStyle = `rgba(255,240,200,${.6 * dd})`; g.fillRect(L.x - cx + Math.cos(an) * (5 + m * 2), L.y - cy + Math.sin(an * 1.3) * 4, 1, 1); } }
   }
-  if (P.room === 'vila') for (const a of AG) if (a.lantern && !a.hidden) { const f = 1 + Math.sin(t0 * 9 + a.ph) * .06; glow(g, a.x - cx + (a.flip ? -9 : 7), a.y - cy - 15, 40 * f, '255,190,100', .55 * dd); }
-  if (P.room === 'vila') for (const a of AG) if (a.orb && !a.hidden) { const [ox, oy] = orbPos(a), f = 1 + Math.sin(t0 * 5 + a.ph) * .15; glow(g, ox - cx, oy - cy, 34 * f, a.orbC, .5 * dd); glow(g, ox - cx, oy - cy, 6, '235,250,255', .9 * dd); for (let k = 1; k < 6; k++) { const q = orbPos(a, k * .12); g.fillStyle = `rgba(${a.orbC},${.5 * dd * (1 - k / 6)})`; g.fillRect(q[0] - cx, q[1] - cy, 1, 1); } }
+  if (P.room === 'vila') for (const a of AG) if (a.lantern && !a.hidden) { const f = 1 + Math.sin(t0 * 9 + a.ph) * .06; glow(g, a.x - cx + (a.flip ? -9 : 7), a.y - cy - 15, 30 * f, '255,190,100', .36 * dd); }
+  if (P.room === 'vila') for (const a of AG) if (a.orb && !a.hidden) { const [ox, oy] = orbPos(a), f = 1 + Math.sin(t0 * 5 + a.ph) * .15; glow(g, ox - cx, oy - cy, 26 * f, a.orbC, .36 * dd); glow(g, ox - cx, oy - cy, 6, '235,250,255', .9 * dd); for (let k = 1; k < 6; k++) { const q = orbPos(a, k * .12); g.fillStyle = `rgba(${a.orbC},${.5 * dd * (1 - k / 6)})`; g.fillRect(q[0] - cx, q[1] - cy, 1, 1); } }
   if (P.room === 'vila') {
     const fr = .5 + .5 * Math.sin(t0 * 1.1); glow(g, FX - cx, FY - cy, 60, '110,200,255', .22 * d * (.7 + .3 * fr)); for (let k = 0; k < 8; k++) { const an = k / 8 * 6.28 + t0 * .25; g.fillStyle = `rgba(150,230,255,${.7 * d * (.5 + .5 * Math.sin(t0 * 2 + k))})`; g.fillRect(FX - cx + Math.cos(an) * 30, FY - cy + Math.sin(an) * 10, 2, 1); }
     glow(g, 949 - cx, 720 - cy, 46, '120,230,220', .35 * d * (.6 + .4 * Math.sin(t0 * 1.3)));
@@ -5376,7 +5405,7 @@ window.JOGO = {
     x.drawImage(im, 0, 0, fw, 20, (64 - fw * 2.6) / 2, 4, fw * 2.6, 52); CAST[k] = { nome: VILL[k].nome, tem: ['neutro'], pixel: true, data: c.toDataURL() };
   }
   await Promise.all(TEX_NOMES.split(' ').map(async n => { TEX[n] = await load('sprites_arte/tex_' + n + '.jpg'); }));
-  buildCima(); buildBaixo(); cacheProps(rooms.cima); cacheProps(rooms.baixo); for (const q of [rooms.cima, rooms.baixo]) { buildLight(q); buildLight(q, 1); }
+  buildCima(); buildBaixo(); cacheProps(rooms.cima); cacheProps(rooms.baixo); for (const q of [rooms.cima, rooms.baixo]) buildLight(q);
   buildTuftSprites(); buildVila(); cacheProps(rooms.vila); poeMemorias(); initLife(); initAgents(); calcDN(); updParty();
   for (let i = 0; i < 40; i++) dust.push({ x: 160 + Math.random() * 220, y: 90 + Math.random() * 160, vy: 2 + Math.random() * 4, ph: Math.random() * 7 });
   const hot = window.claude?.hot, sv = hot?.data;
