@@ -860,8 +860,8 @@ function atualizaMissoes() {
   if (!flags.feitas) flags.feitas = feitas; // jogo recém-carregado: anota sem avisar
   else { const novas = feitas.filter(id => !flags.feitas.includes(id)); if (novas.length) { flags.feitas.push(...novas); setTimeout(() => toast('Missão concluída · anotada no Diário'), 2000); } }
   const m = principal(), t = m ? textoM(m) : '', sd = SECUNDARIAS.find(q => q.ativa() && !q.ok()), ts = sd ? sd.t() : '';
-  if ($('qtx').textContent !== t) setQuest(t);
-  if ($('qsd').textContent !== ts) setSide(ts);
+  if (IDIOMA.pt($('qtx')) !== t) setQuest(t);
+  if (IDIOMA.pt($('qsd')) !== ts) setSide(ts);
   $('qtx').parentElement.style.display = t ? '' : 'none'; $('qsdr').style.display = ts ? '' : 'none'; $('quest').style.display = t || ts ? '' : 'none';
 }
 // Guia: vaga-lumes que de tempos em tempos saem do Kael na direção do próximo ponto da missão principal
@@ -923,7 +923,7 @@ function nextLine() {
   if (!L) { D = null; document.body.classList.remove('talk', 'cenaAlta'); if (mode === 'dlg') mode = BT ? 'battle' : 'play'; $('dlg').style.display = 'none'; $('ch').style.display = 'none'; return; }
   if (L.do) { L.do(); return nextLine(); }
   if (L.choice) { return showChoice(L); }
-  D.cur = L; D.shown = 0; D.done = false;
+  D.cur = { ...L, t: TR(L.t) }; D.shown = 0; D.done = false;
   const box = $('dlg'); box.style.display = 'block';
   const who = L.s === 'nar' ? null : L.s, pf = $('pf'), img = $('pimg2');
   const face = who && !CAST[who].pixel; // figurantes: só nome e fala, sem retrato
@@ -955,7 +955,7 @@ function advance() {
 function tickDialog(dt) {
   if (!D || !D.cur || D.done || D.choice) return;
   const before = D.shown | 0;
-  D.shown = Math.min(D.cur.t.length, D.shown + dt * (keys.b || btnB ? 120 : 42));
+  D.shown = Math.min(D.cur.t.length, D.shown + dt * (keys.b || btnB ? Math.max(120, VEL_TEXTO[CONF.vel]) : VEL_TEXTO[CONF.vel]));
   const n = D.shown | 0;
   if (n !== before) { $('txt').textContent = D.cur.t.slice(0, n); if (n % 3 === 0) blip(D.cur.s); }
   if (n >= D.cur.t.length) { D.done = true; $('more').style.display = 'block'; }
@@ -975,6 +975,7 @@ const keys = {}; let stick = { x: 0, y: 0 }, btnB = false, alwaysRun = localStor
 const running = () => alwaysRun !== !!(keys.b || btnB);
 const KM = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ShiftLeft: 'b', ShiftRight: 'b', KeyX: 'b' };
 addEventListener('keydown', e => {
+  if (CF) return teclaCF(e);
   if (SV) return teclaSaves(e);
   if ($('equip').classList.contains('on')) return teclaInv(e);
   if ($('loja').classList.contains('on')) return teclaLoja(e);
@@ -998,7 +999,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = 0; btnB = false
 function pressA() {
   if (paused) return;
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  if (mode === 'title') { const o = opcoesTitulo(); return SV ? undefined : o.length ? o[tituloSel][1]() : abreTitulo(); }
+  if (mode === 'title') { const o = opcoesTitulo(); return SV || CF ? undefined : o.length ? o[tituloSel][1]() : abreTitulo(); }
   if (mode === 'end') return;
   if (mode === 'dlg') return advance();
   if (mode === 'battle') return BT && battleA();
@@ -1014,28 +1015,28 @@ const pauseBtns = () => [...$('pause').querySelectorAll('button')].filter(b => b
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function goFull() { const d = document.documentElement; try { const r = (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d, { navigationUI: 'hide' }); r?.catch?.(() => {}); } catch (e) {} }
 function exitFull() { try { const r = (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); r?.catch?.(() => {}); } catch (e) {} }
-function pauseLabels() { let e = ''; try { e = localStorage.getItem('kael_erro') || ''; } catch (x) {} $('erro').textContent = e ? 'Último erro: ' + e : ''; const b = pauseBtns(); const q = a => $('pause').querySelector(`[data-a="${a}"]`); q('full').textContent = isFull() ? (window.AppAndroid ? 'Sair do jogo' : 'Sair da tela cheia') : 'Entrar em tela cheia'; q('run').textContent = 'Sempre correr: ' + (alwaysRun ? 'ligado' : 'desligado'); }
+function pauseLabels() { let e = ''; try { e = localStorage.getItem('kael_erro') || ''; } catch (x) {} $('erro').textContent = e ? 'Último erro: ' + e : ''; const b = pauseBtns(); const q = a => $('pause').querySelector(`[data-a="${a}"]`); q('full').textContent = isFull() ? (window.AppAndroid ? 'Sair do jogo' : 'Sair da tela cheia') : 'Entrar em tela cheia'; }
 function pauseMove(d) { const b = pauseBtns(); pSel = (pSel + d + b.length) % b.length; b.forEach((x, i) => x.classList.toggle('on', i === pSel)); }
 function togglePause(force) {
   if (mode === 'title' || mode === 'end') return;
-  paused = force !== undefined ? force : !paused; if (!paused) { invDireto = false; $('equip').classList.remove('on'); $('loja').classList.remove('on'); $('mapa').classList.remove('on'); if (SV) fechaSaves(); }
+  paused = force !== undefined ? force : !paused; if (!paused) { invDireto = false; $('equip').classList.remove('on'); $('loja').classList.remove('on'); $('mapa').classList.remove('on'); if (SV) fechaSaves(); if (CF) fechaCF(); }
   document.body.classList.toggle('paused', paused); $('pause').classList.toggle('on', paused);
   if (paused) { stick = { x: 0, y: 0 }; for (const k in keys) keys[k] = 0; pSel = 0; pauseMove(0); pauseLabels(); }
 }
 function pauseDo(a) {
   if (a === 'cont') togglePause(false);
   else if (a === 'full') { isFull() ? exitFull() : goFull(); setTimeout(pauseLabels, 300); }
-  else if (a === 'run') { toggleRun(); pauseLabels(); }
+  else if (a === 'conf') abreConf();
   else if (a === 'equip') openEquip();
   else if (a === 'mapa') { togglePause(false); abreMapa(); MAPA.direto = true; }
   else if (a === 'salvar' || a === 'carregar') abreSaves(a);
   else if (a === 'hora') { passaTempo(180); }
   else if (a === 'reset') confirmaReset();
 }
-function confirmaReset() { // dois toques: um só não apaga a partida
+function confirmaReset() { // volta à tela inicial, salvando no automático. Dois toques: um só não tira ninguém do jogo
   const b = document.querySelector('#pause [data-a=reset]');
-  if (b.dataset.certeza) return location.reload();
-  const antes = b.textContent; b.dataset.certeza = 1; b.textContent = 'Toque de novo para recomeçar';
+  if (b.dataset.certeza) { autoSalva(); return location.reload(); }
+  const antes = IDIOMA.pt(b); b.dataset.certeza = 1; b.textContent = BT ? 'De novo para sair da batalha' : 'De novo para confirmar';
   setTimeout(() => { delete b.dataset.certeza; b.textContent = antes; }, 3000);
 }
 $('bPause').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); togglePause(); });
@@ -1047,7 +1048,7 @@ document.addEventListener('webkitfullscreenchange', () => { pauseLabels(); setTi
 const tc = $('tc'), sz = $('stickzone'), st = $('stick'), kn = $('knob');
 let sid = null, sx = 0, sy = 0;
 function placeStick(x, y) { st.style.left = x + 'px'; st.style.top = y + 'px'; }
-function homeStick() { placeStick(Math.max(90, innerWidth * .13), innerHeight - 100); kn.style.transform = ''; st.classList.remove('act'); }
+function homeStick() { { const x = Math.max(90, innerWidth * .13); placeStick(CONF.canhoto ? innerWidth - x : x, innerHeight - 100); }; kn.style.transform = ''; st.classList.remove('act'); }
 // avisos de botão seguem o aparelho: no PC mostram a tecla, no toque mostram A e B. Troca na hora se a pessoa mudar de um para o outro.
 let KB = null, PAD = false;
 const tecla = (toque, pc) => PAD ? noControle(pc) : KB ? pc : toque;
@@ -1388,7 +1389,7 @@ function renderLutaParada(dt) {
     if (!FOTO) FOTO = { c: document.createElement('canvas') };
     FOTO.c.width = cv.width; FOTO.c.height = cv.height; FOTO.c.getContext('2d').drawImage(cv, 0, 0); FOTO.chave = chave; FOTO.bt = BT;
   }
-  BT.shake = tremor; const sh = tremor ? Math.round(Math.sin(t0 * 90) * tremor * 8) : 0;
+  BT.shake = tremor; const sh = tremor && CONF.tremor ? Math.round(Math.sin(t0 * 90) * tremor * 8) : 0;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(FOTO.c, 0, 0); if (sh) g.drawImage(FOTO.c, -sh * cv.width / W, 0); g.restore();
   g.save(); g.translate(-cam.x - sh, -cam.y);
   const list = BT.units.map(u => ({ y: u.y, f: () => drawUnit(g, u) })); listaImpactos(list);
@@ -2547,8 +2548,8 @@ function foraDoMenu(cx) {
   return Math.max(Math.min(cx, esq - BT.margem - 6), Math.min(cx, dir + 6 - W));
 }
 function updCam() {
-  const tr = FA.tremor > t0 ? (FA.tremor - t0) / .28 * 3.5 : 0, trx = Math.sin(t0 * 95) * tr, tryy = Math.cos(t0 * 80) * tr;
-  if (room && room.outdoor) { const fx = BT ? BT.C.x + 10 : P.x, fy = BT ? BT.C.y + (document.body.classList.contains('kb') ? 10 : $('bAct').classList.contains('lista') ? 66 : 40) : P.y, sh = BT && BT.shake ? Math.sin(t0 * 90) * BT.shake * 8 : 0; cam.x = liso(clamp(BT ? foraDoMenu(fx - W / 2) : fx - W / 2, 0, room.w - W) + sh + trx); cam.y = liso(clamp(fy - 24 - H / 2, 0, room.h - H) + tryy); }
+  const tr = CONF.tremor && FA.tremor > t0 ? (FA.tremor - t0) / .28 * 3.5 : 0, trx = Math.sin(t0 * 95) * tr, tryy = Math.cos(t0 * 80) * tr;
+  if (room && room.outdoor) { const fx = BT ? BT.C.x + 10 : P.x, fy = BT ? BT.C.y + (document.body.classList.contains('kb') ? 10 : $('bAct').classList.contains('lista') ? 66 : 40) : P.y, sh = BT && BT.shake && CONF.tremor ? Math.sin(t0 * 90) * BT.shake * 8 : 0; cam.x = liso(clamp(BT ? foraDoMenu(fx - W / 2) : fx - W / 2, 0, room.w - W) + sh + trx); cam.y = liso(clamp(fy - 24 - H / 2, 0, room.h - H) + tryy); }
   else { // cômodos: a câmera centraliza ou acompanha o Kael quando a tela corta o cômodo
     cam.x = W >= RW ? -liso((W - RW) / 2) : liso(clamp(P.x - W / 2, 0, RW - W));
     cam.y = H >= RH ? -liso((H - RH) / 2) : liso(clamp(P.y - 24 - H / 2, 0, RH - H));
@@ -2586,18 +2587,17 @@ function renderVila(dt) {
   if (!noAto1()) { for (const t of STALLS) { const c = t.a + t.w / 2, ty = t.b - 24; if (Math.abs(c - FX) < 30) continue; c < FX ? drawBunting(g, [c + 30, ty], [FX, FY - 46], cols) : drawBunting(g, [FX, FY - 46], [c - 30, ty], cols); }
   drawBunting(g, [440, 327], [780, 327], cols); drawBunting(g, [440, 539], [780, 539], cols); } // recolhidas quando o festival acaba
   drawSmoke(g);
-  for (const l of LEAVES) if (l.z > 0) drawLeaf(g, l);
-  for (const f of FLIES) drawFly(g, f);
+  if (window.GFX > 0) { for (const l of LEAVES) if (l.z > 0) drawLeaf(g, l); for (const f of FLIES) drawFly(g, f); }
   for (const b of BIRDS) if (b.z >= 1) drawBird(g, b);
   for (const b of FLOCK) drawBird(g, b);
   // névoa sobre a floresta
   const fo = (t0 * 6) % VW;
-  g.globalAlpha = .9; g.drawImage(V.fog, -fo, VH - 140); g.drawImage(V.fog, VW - fo, VH - 140); g.globalAlpha = .6; g.drawImage(V.fog, fo * .6 - VW, VH - 120); g.drawImage(V.fog, fo * .6, VH - 120); g.globalAlpha = 1;
+  if (window.GFX > 0) { g.globalAlpha = .9; g.drawImage(V.fog, -fo, VH - 140); g.drawImage(V.fog, VW - fo, VH - 140); g.globalAlpha = .6; g.drawImage(V.fog, fo * .6 - VW, VH - 120); g.drawImage(V.fog, fo * .6, VH - 120); g.globalAlpha = 1; }
   g.restore();
   // sombras de nuvens que passam
   g.save(); const leve = nivelLuz() < 2; g.imageSmoothingEnabled = true; if (leve) V.nuvemLeve ||= sombraDeNuvem(V.cloud); else g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1 - DN.d;
   const ox = ((t0 * 9 - cx) % 512 + 512) % 512 - 512, oy = ((t0 * 3 - cy) % 512 + 512) % 512 - 512;
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.drawImage(leve ? V.nuvemLeve : V.cloud, ox + i * 512, oy + j * 512);
+  if (window.GFX > 0) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.drawImage(leve ? V.nuvemLeve : V.cloud, ox + i * 512, oy + j * 512);
   g.restore();
   // luz do período: cor do ambiente, raios, brilho do lado do sol e contraste
   const L = luzDia(), sunK = (1 - DN.d), lado = sunInfo().slope < 0 ? 1 : 0, sx0 = lado * W, ox0 = W - sx0;
@@ -3294,7 +3294,7 @@ function startBattle(chefe) {
   if (deRota) { const b = units.at(-1); b.m.nv = AR.nvChefe; b.m.exp = ENEMY[chefe].exp; b.nome = b.m.nome; b.emerge = 1; b.dorme = 1; b.x = AR.ponto[0]; b.y = AR.ponto[1] + (chefe === 'senhor' ? 10 : 0); b.hx = C0.x - 80; b.hy = C0.y + 10; } // acorda onde dorme (no meio de onde o grupo para) e recua para o lado dos inimigos
   for (const u of units) { u.next = 100 / u.m.vel * brand(.3, 1) * (first && u.side === 'p' ? .35 : 1); if (u.m.pv <= 0) u.ko = true; }
   for (const c of AREAS[P.room]?.tg || TG) if (((c.x - C0.x - 10) / 140) ** 2 + ((c.y - C0.y) / 60) ** 2 < 1) c.flat = 1e9;
-  BT = { C: C0, units, fx: [], waits: [], time: 0, state: 'intro', chefe, sel: 0, menu: 'main', actor: null, shake: 0, first, flash: 1, camX: cam.x, camY: cam.y };
+  BT = { C: C0, units, fx: [], waits: [], time: 0, state: 'intro', chefe, sel: 0, menu: 'main', actor: null, shake: 0, first, flash: CONF.clarao ? 1 : 0, camX: cam.x, camY: cam.y };
   sfx('enc');
   $('bhud').classList.add('on'); document.body.classList.add('battle');
   bMsg(chefe === 'senhor' ? 'O chão treme. A espiral no peito do urso se acende...' : chefe === 'anciao' ? 'As runas nos chifres começam a acender...' : chefe ? 'As pedras da ponte começam a se mexer...' : first ? 'O capim alto se mexe... Musguitos e um Fogo-fátuo!' : comp.includes('aguia') ? 'Um grito corta o vento!' : comp.includes('gelo') ? 'O gelo se levanta do capim!' : comp.includes('lobo') ? 'Um rosnado vem do capim!' : comp.includes('besouro') ? 'Algo de casca dura sai do capim!' : 'Algo salta do capim!');
@@ -3350,7 +3350,7 @@ const danoMag = (u, t, f) => { const { v } = calcDmg(u, t, 'mag', f); applyDmg(t
 function applyDmg(t, v, crit, hitX) {
   if (t.ko) return;
   if (t.side === 'p') v = Math.min(t.buf.def ? Math.max(1, Math.round(v * DEFESA)) : v, Math.ceil(t.m.pvMax * TETO));
-  t.m.pv = Math.max(0, t.m.pv - v); t.flash = 1; t.shake = .25;
+  t.m.pv = Math.max(0, t.m.pv - v); t.flash = 1; t.shake = .25; if (t.side === 'p') vibra(crit ? 90 : 45);
   if (t.side === 'p' && (t.buf.guard || t.buf.def)) { t.recuo = 1; t.flash = .4; t.shake = .1; for (let i = 0; i < 8; i++) BT.fx.push({ k: 'spark', x: t.x - 11, y: t.y - 20, vx: -10 - Math.random() * 30, vy: (Math.random() - .5) * 40, t: 0, life: .35, c: '255,220,150' }); } // aparou: escorrega um pouco e solta faíscas
   fxNum(t, String(v), crit ? '#ffd860' : '#ffffff', crit ? 'Crítico!' : '');
   if (t._marca) { fxNum({ ...t, y: t.y + 13 }, t._marca, t._marca === 'Fraco!' ? '#ffd860' : '#a8c0b8', ''); t._marca = ''; }
@@ -3360,7 +3360,7 @@ function applyDmg(t, v, crit, hitX) {
 }
 function heal(t, v) { t.m.pv = Math.min(t.m.pvMax, t.m.pv + v); fxNum(t, '+' + v, '#8af07a', ''); sfx('heal'); for (let i = 0; i < 14; i++) BT.fx.push({ k: 'spark', x: t.x + (Math.random() - .5) * 16, y: t.y - Math.random() * 10, vx: 0, vy: -16 - Math.random() * 18, t: -Math.random() * .4, life: 1, c: '150,255,140' }); if (t.side === 'p') syncHero(); renderBattleHUD(); }
 function fxNum(t, txt, col, sub) { BT.fx.push({ k: 'num', x: t.x, y: t.y - (t.k === 'anciao' || t.k === 'senhor' ? 76 : t.k === 'guardiao' ? 58 : t.side === 'e' && t.k === 'fogo' ? 34 : 30), txt, col, sub, t: 0, life: 1.1 }); }
-function bMsgFlash(t) { bMsg(t); setTimeout(() => { if (BT && $('bMsg').textContent === t) bMsg(''); }, 1300); }
+function bMsgFlash(t) { bMsg(t); setTimeout(() => { if (BT && IDIOMA.pt($('bMsg')) === t) bMsg(''); }, 1300); }
 function syncHero() { updParty(); }
 // ----- movimentos -----
 async function moveTo(u, x, y, s = .28) { const x0 = u.x, y0 = u.y; u.moving = true; const n = Math.max(1, Math.round(s / .016)); for (let i = 1; i <= n; i++) { const k = i / n, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; u.x = x0 + (x - x0) * e; u.y = y0 + (y - y0) * e; u.t += .03; await bwait(s / n); } u.moving = false; }
@@ -3378,8 +3378,8 @@ async function meleeAttack(u, t, mult, after, combo, fim) { // fim: usa o salto 
     if (combo && u.side === 'p' && !BT.auto) {
       const maxH = u.m.nv >= 2 ? 3 : 2, add = [0, .4, .6];
       for (let h = 1; h < maxH && !t.ko; h++) {
-        BT.comboWin = { u, ok: 0, t: 0, len: .55 }; if ((flags.comboDicas || 0) < 3) { flags.comboDicas = (flags.comboDicas || 0) + 1; bMsg(tecla('Toque na tela de novo para o combo!', 'Aperte Espaço de novo para o combo!')); } await bwait(.12);
-        for (let w = 0; w < 30 && !BT.comboWin.ok && BT.comboWin.t < BT.comboWin.len; w++) await bwait(.02);
+        BT.comboWin = { u, ok: 0, t: 0, len: comboTempo() }; if ((flags.comboDicas || 0) < 3) { flags.comboDicas = (flags.comboDicas || 0) + 1; bMsg(tecla('Toque na tela de novo para o combo!', 'Aperte Espaço de novo para o combo!')); } await bwait(.12);
+        for (let w = 0; w < 60 && !BT.comboWin.ok && BT.comboWin.t < BT.comboWin.len; w++) await bwait(.02);
         const ok = BT.comboWin.ok; BT.comboWin = null; if (!ok) break;
         u.lunge = 1; u.step = h; u._lt = null; await bwait(SW(u.id, h).dur * SW(u.id, h).hit); if (h === 2) { impacto(u.x - PONTA.side[0], u.y, 'side', true); BT.shake = bram ? .5 : .35; sfx('slam'); }
         slash(t, h === 2 ? '255,220,120' : '255,255,255', h === 2); const r = calcDmg(u, t, 'fis', add[h] * mult); applyDmg(t, r.v, r.crit);
@@ -3425,7 +3425,7 @@ const ACAO = {
     await castAnim(u, '190,255,160', 'lanca'); await semente(u, t); danoMag(u, t, h.f);
     const maxH = u.m.nv >= 2 ? 3 : 2, add = [0, .4, .6];
     for (let n = 1; n < maxH && !t.ko && !BT.auto; n++) { // mesma regra de combo dos golpes
-      BT.comboWin = { u, ok: 0, t: 0, len: .55 }; await bwait(.12); for (let w = 0; w < 30 && !BT.comboWin.ok && BT.comboWin.t < BT.comboWin.len; w++) await bwait(.02);
+      BT.comboWin = { u, ok: 0, t: 0, len: comboTempo() }; await bwait(.12); for (let w = 0; w < 60 && !BT.comboWin.ok && BT.comboWin.t < BT.comboWin.len; w++) await bwait(.02);
       const ok = BT.comboWin.ok; BT.comboWin = null; if (!ok) break; await castAnim(u, '190,255,160', 'lanca', .42); await semente(u, t); danoMag(u, t, add[n] * h.f); fxCombo(t, n + 1);
     }
     await bwait(.4);
@@ -3460,7 +3460,7 @@ async function fazAcao(a, vez) {
   } else if (a.k === 'hab') {
     const h = a.h; m.pm -= h.pm; renderBattleHUD(); if (!h.combo) bMsg(h.nome + '!'); u.el = h.el; await ACAO[h.id](u, a.t, h); u.el = null;
     if (u.buf.furia && (h.tipo === 'fis' || h.el && !h.mag) && --u.buf.furiaN <= 0) { delete u.buf.furia; delete u.buf.furiaN; }
-    if (!h.combo && $('bMsg').textContent === h.nome + '!') bMsg('');
+    if (!h.combo && IDIOMA.pt($('bMsg')) === h.nome + '!') bMsg('');
   }
   for (const v of BT.units) v.flash = 0;
   await bwait(.25); proximo(vez);
@@ -3729,7 +3729,7 @@ function battleKey(e) {
 let stickLatch = 0;
 function tickBattle(dt) {
   vigia(dt);
-  BT.time += dt; if (BT.comboWin) BT.comboWin.t += dt;
+  BT.time += dt; if (BT.comboWin) { BT.comboWin.t += dt; if (CONF.combo === 'auto' && BT.comboWin.t > .2) BT.comboWin.ok = 1; }
   for (let i = BT.waits.length - 1; i >= 0; i--) if (BT.time >= BT.waits[i].t) { const w = BT.waits[i]; BT.waits.splice(i, 1); w.res(); }
   for (const u of BT.units) { u.flash = Math.max(0, u.flash - dt * 3); if (u.shake) u.shake = Math.max(0, u.shake - dt); if (u.dying) { u.queda = (u.queda || 0) + dt; if (!IMG['ini_' + u.k] || u.queda > .9) u.alpha = Math.max(0, u.alpha - dt * (u.k === 'guardiao' ? .7 : 1.6)); } if (u.emerge < 1) u.emerge = Math.min(1, (u.emerge || 0) + dt * 1.6); }
   BT.shake = Math.max(0, BT.shake - dt); BT.flash = Math.max(0, BT.flash - dt * 2.2);
@@ -5128,7 +5128,7 @@ const saveOk = s => s && s.v === 1 && (rooms[s.room] || REGIOES[s.room]) && Numb
 for (const k of ESPACOS) try { const s = JSON.parse(localStorage.getItem('rpg_save_' + k) || 'null'); if (s) SAVES[k] = s; } catch (e) {}
 function empacota() {
   const grupo = {}; for (const m of PARTY) { grupo[m.id] = {}; for (const n of NUMS) grupo[m.id][n] = m[n]; }
-  return copia({ v: 1, t: Date.now(), room: P.room, x: P.x, y: P.y, dir: P.dir, flip: !!P.flip, clock: CLOCK, flags, grupo, bag: BAG, mat: MAT, eq: EQ, own: [...OWN], cortados: BUSH.map((b, i) => b.cut ? i : -1).filter(i => i >= 0), quest: $('qtx').textContent, side: $('qsdr').style.display === 'none' ? '' : $('qsd').textContent });
+  return copia({ v: 1, t: Date.now(), room: P.room, x: P.x, y: P.y, dir: P.dir, flip: !!P.flip, clock: CLOCK, flags, grupo, bag: BAG, mat: MAT, eq: EQ, own: [...OWN], cortados: BUSH.map((b, i) => b.cut ? i : -1).filter(i => i >= 0), quest: IDIOMA.pt($('qtx')), side: $('qsdr').style.display === 'none' ? '' : IDIOMA.pt($('qsd')) });
 }
 function desempacota(s) {
   s = copia(s); const troca = (o, n) => { for (const k in o) delete o[k]; Object.assign(o, n || {}); };
@@ -5165,7 +5165,7 @@ function desenhaSaves() {
     if (s) { const im = no('img'); im.src = portraitSrc('kael', 'neutro'); im.alt = ''; row.append(im); } else row.append(no('span', 'vi', '+'));
     if (SV.certeza === 's' + k) tx.append(no('b', '', 'Substituir este jogo?'), no('small', '', tecla('Toque', 'Aperte Espaço') + ' de novo para salvar por cima'));
     else if (SV.certeza === 'a' + k) tx.append(no('b', '', 'Apagar este jogo?'), no('small', '', tecla('Toque em Apagar', 'Aperte Delete') + ' de novo para apagar'));
-    else if (s) tx.append(no('b', '', `${nome} · ${onde(s)}`), no('small', '', `Nv ${s.grupo.kael.nv} · ${hora2(s.clock)} no jogo · salvo em ${new Date(s.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`), no('small', 'sq', s.quest || ''));
+    else if (s) tx.append(no('b', '', `${nome} · ${onde(s)}`), no('small', '', `Nv ${s.grupo.kael.nv} · ${hora2(s.clock)} no jogo · salvo em ${new Date(s.t).toLocaleString(IDIOMA.local, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}`), no('small', 'sq', s.quest || ''));
     else tx.append(no('b', '', nome), no('small', '', SV.modo === 'salvar' ? 'Vazio: salve aqui' : k === 'auto' ? 'O jogo salva sozinho ao trocar de lugar e depois das batalhas' : 'Vazio'));
     row.append(tx); if (s) { const d = no('button', 'ap', 'Apagar'); d.dataset.d = i; d.setAttribute('aria-label', 'Apagar ' + nome); row.append(d); } el.append(row);
   });
@@ -5194,9 +5194,9 @@ $('saves').addEventListener('pointerdown', e => { e.preventDefault(); e.stopProp
 // Tela inicial: o primeiro toque ou tecla libera o som no navegador e abre as opções, já com a trilha do menu.
 let tituloAberto = false;
 function abreTitulo() { if (!PRONTO || tituloAberto) return; tituloAberto = true; tituloSel = 0; desenhaTitulo(); sfx('ok'); }
-const opcoesTitulo = () => { if (!tituloAberto) return []; const k = maisNovo(); return k ? [['Continuar', () => startGame(SAVES[k])], ['Carregar jogo', () => abreSaves('carregar')], ['Novo jogo', () => startGame()]] : [['Novo jogo', () => startGame()]]; };
+const opcoesTitulo = () => { if (!tituloAberto) return []; const k = maisNovo(); return [...(k ? [['Continuar', () => startGame(SAVES[k])], ['Carregar jogo', () => abreSaves('carregar')]] : []), ['Novo jogo', () => startGame()], ['Configurações', () => abreConf()], ['Novidades', () => abreNovid()]]; };
 // a tela de início conta em que ponto está o jogo que o "Continuar" abre
-const FRASE_INICIO = $('card').querySelector('.menu p').textContent;
+const FRASE_INICIO = IDIOMA.pt($('card').querySelector('.menu p'));
 function pontoDaHistoria(s) {
   const f = s?.flags || {}, ato = f.prologo || f.mata ? 'Ato 1' : 'Prólogo';
   const frase = f.senhor ? 'O Senhor do Pico descansou. A névoa ainda guarda respostas.' : f.anciao ? 'O Ancião da Mata descansou. A montanha espera.'
@@ -5206,11 +5206,11 @@ function pontoDaHistoria(s) {
   return [ato, frase];
 }
 function contaPonto() { const k = maisNovo(), [ato, frase] = pontoDaHistoria(k && SAVES[k]), c = $('card'), a = c.querySelector('.sobre'), p = c.querySelector('.menu p'); if (a) a.textContent = ato; if (p) p.textContent = frase; }
-function desenhaTitulo() { contaPonto(); const l = opcoesTitulo(), el = $('tops'); tituloSel = Math.min(tituloSel, Math.max(0, l.length - 1)); $('tgo').style.display = l.length ? 'none' : ''; el.replaceChildren(...l.map(([t], i) => { const b = no('button', i === tituloSel ? 'on' : '', t); b.dataset.i = i; return b; })); }
+function desenhaTitulo() { contaPonto(); const l = opcoesTitulo(), el = $('tops'); tituloSel = Math.min(tituloSel, Math.max(0, l.length - 1)); $('tgo').style.display = l.length ? 'none' : ''; el.replaceChildren(...l.map(([t], i) => { const b = no('button', (i === tituloSel ? 'on' : '') + (i > l.length - 3 ? ' meia' : '') + (t === 'Novidades' && novidadeNova() ? ' nova' : ''), t); b.dataset.i = i; return b; })); }
 $('tops').addEventListener('pointerdown', e => { const b = e.target.closest('button'); e.preventDefault(); e.stopPropagation(); if (!b) return; tituloSel = +b.dataset.i; if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (er) {} } opcoesTitulo()[tituloSel][1](); });
 desenhaTitulo();
 $('bNav').addEventListener('pointerdown', e => e.stopPropagation()); // o link abre fora do jogo, sem começar a partida
-$('card').addEventListener('pointerdown', () => { if (mode === 'title' && !opcoesTitulo().length && !SV) pressA(); });
+$('card').addEventListener('pointerdown', () => { if (mode === 'title' && !opcoesTitulo().length && !SV && !CF) pressA(); });
 for (let i = 0; i < 22; i++) { const m = document.createElement('i'), t = 9 + Math.random() * 12; m.style.cssText = `left:${Math.random() * 100}%;animation-duration:${t}s;animation-delay:${-Math.random() * t}s;scale:${.5 + Math.random()}`; $('card').querySelector('.motas').appendChild(m); }
 function endDemo() {
   mode = 'end'; togglePause(false); $('fade').classList.remove('hide'); $('tc').style.display = 'none'; document.body.classList.remove('playing');
@@ -5227,11 +5227,11 @@ const NITIDEZ = [2.4, 2]; let nitido = 0; const RITMO = { n: 0, t: 0, antes: 0, 
 function mede(ts) { // celular: se ficar abaixo de 50 quadros por segundo, desenha com menos pontos; se não ajudar, volta
   const R0 = RITMO; if (R0.fim || document.hidden || mode === 'title') { R0.n = 0; R0.t = ts; return; } R0.n++; const d = ts - R0.t; if (d < 3000) return;
   const fps = R0.n / d * 1000; R0.n = 0; R0.t = ts; if (d > 5000) return;
-  if (R0.antes && fps < R0.antes * 1.08) { nitido--; R0.fim = true; resize(); R0.antes = 0; return; }
-  R0.antes = 0; if (fps < 50 && nitido < NITIDEZ.length - 1) { R0.antes = fps; nitido++; resize(); R0.t = ts + 500; }
+  if (R0.antes && fps < R0.antes * 1.08) { if (ficouLento()) { R0.antes = fps; return; } nitido--; R0.fim = true; resize(); R0.antes = 0; return; }
+  R0.antes = 0; if (fps < Math.min(50, (tetoFps() || 60) * .83)) { if (CONF.res === 'auto' && nitido < NITIDEZ.length - 1) { R0.antes = fps; nitido++; resize(); R0.t = ts + 500; } else if (!ficouLento()) R0.fim = true; }
 }
 let escMax = ESC_SPR; // cai para 2 se o computador não der conta do triplo
-{ let n = 0, t = performance.now(); const medir = () => { n++; const d = performance.now() - t; if (d > 4000) { if (!document.hidden && d < 6000 && n / d < .040 && escMax > 2) { escMax = 2; resize(); } n = 0; t = performance.now(); } requestAnimationFrame(medir); }; requestAnimationFrame(medir); }
+{ let n = 0, t = performance.now(); const medir = () => { n++; const d = performance.now() - t; if (d > 4000) { if (!document.hidden && d < 6000 && n / d < .040) { if (escMax > 2) { escMax = 2; resize(); } else ficouLento(); } n = 0; t = performance.now(); } requestAnimationFrame(medir); }; requestAnimationFrame(medir); }
 let lutaLonge = false;
 function resize() { // tela cheia sem barras: a resolução interna segue o formato da tela
   lutaLonge = !!BT && !document.body.classList.contains('kb'); // batalha no toque: câmera mais afastada
@@ -5240,12 +5240,12 @@ function resize() { // tela cheia sem barras: a resolução interna segue o form
   else if (asp >= RW / RH) { W = RW; H = Math.round(RW / asp); } else { H = RH; W = Math.round(RH * asp); }
   // em tela cheia no computador (botão ou F11) a câmera se afasta, para os personagens não aparecerem tão ampliados (Igor, 24/12)
   if (!matchMedia('(pointer: coarse)').matches && (isFull() || innerHeight >= screen.height * .97)) { W = Math.round(W * 1.3); H = Math.round(H * 1.3); }
-  const esc = LEVE ? NITIDEZ[nitido] : clamp(Math.round(innerWidth * (devicePixelRatio || 1) / W), 2, escMax); // telas pequenas não precisam do triplo
+  const esc = CONF.res !== 'auto' ? CONF.res : LEVE ? NITIDEZ[nitido] : clamp(Math.round(innerWidth * (devicePixelRatio || 1) / W), 2, escMax); // telas pequenas não precisam do triplo
   if (cv.width !== Math.round(W * esc) || cv.height !== Math.round(H * esc)) { cv.width = Math.round(W * esc); cv.height = Math.round(H * esc); g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.setTransform(esc, 0, 0, esc, 0, 0); cv.style.imageRendering = 'auto'; }
   const s = innerWidth / W, w = $('wrap');
   for (const el of [w, cv]) { el.style.width = W + 'px'; el.style.height = H + 'px'; }
   w.style.transform = `translate(${-W * s / 2}px,${-H * s / 2}px) scale(${s})`;
-  const k = Math.max(1, Math.min(1.7, Math.min(innerHeight / 330, innerWidth / 620))), ui = $('ui');
+  const k = Math.max(1, Math.min(1.7, Math.min(innerHeight / 330, innerWidth / 620))) * CONF.ui, ui = $('ui');
   ui.style.width = innerWidth / k + 'px'; ui.style.height = innerHeight / k + 'px'; ui.style.transform = `scale(${k})`; ui.style.setProperty('--k', k);
   updCam(); homeStick();
 }
@@ -5261,12 +5261,12 @@ const NOMES = { // botão do controle para cada função, conforme a marca
 };
 function noControle(pc) { // troca o nome das teclas pelo nome dos botões nos textos
   const n = NOMES[padMarca], so = { 'Espaço': n.ok, Shift: n.volta, Esc: n.pausa, I: n.bolsa, M: n.mapa, C: n.espada, V: n.escudo, X: n.volta }; if (so[pc]) return so[pc];
-  return pc.replace('1 a 4 trocam de aba', `${n.le} e ${n.re} trocam de aba`).replace(/Setas ou WASD/g, 'Analógico').replace(/Setas/g, 'Direcional').replace(/Espaço/g, n.ok).replace(/Shift/g, n.volta).replace(/\bEsc\b/g, n.pausa).replace(/\bI\b/g, n.bolsa).replace(/\bM\b/g, n.mapa);
+  return TR(pc).replace(/1 (a|to) \d/, `${n.le} / ${n.re}`).replace(/(Setas|Arrows|Flechas) (ou|or|o) WASD/g, TR('Analógico')).replace(/Setas|Arrows|Flechas/g, TR('Direcional')).replace(/setas|arrows|flechas/g, TR('Direcional').toLowerCase()).replace(/Espaço|Space|Espacio/g, n.ok).replace(/Shift/g, n.volta).replace(/\bEsc\b/g, n.pausa).replace(/\bI\b/g, n.bolsa).replace(/\bM\b/g, n.mapa);
 }
 function rotulos() { // letras fixas na tela: dicas do rodapé
-  for (const el of document.querySelectorAll('#teclas i, .ky')) { if (el.children.length) continue; el.dataset.pc ||= el.textContent; el.textContent = PAD ? noControle(el.dataset.pc) : el.dataset.pc; }
+  for (const el of document.querySelectorAll('#teclas i, .ky')) { if (el.children.length) continue; el.dataset.pc ||= IDIOMA.pt(el); el.textContent = PAD ? noControle(el.dataset.pc) : el.dataset.pc; }
 }
-const emMenu = () => mode === 'title' || mode === 'battle' || paused || !!SV || !!(D && D.choice);
+const emMenu = () => !!CF || mode === 'title' || mode === 'battle' || paused || !!SV || !!(D && D.choice);
 const manda = (code, sobe, shift) => dispatchEvent(new KeyboardEvent(sobe ? 'keyup' : 'keydown', { code, shiftKey: !!shift, bubbles: true, cancelable: true }));
 function padTick(dt) {
   let g = null; try { g = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.buttons.length > 3); } catch (e) {}
@@ -5286,8 +5286,8 @@ function padTick(dt) {
   aperta(1, () => { if (emMenu() && !(D && D.choice)) manda($('pause').classList.contains('on') ? 'Escape' : 'Backspace'); else keys.b = 1; }, () => { keys.b = 0; }); // no mapa, segurar corre e acelera o texto
   aperta(2, () => manda('KeyC'));
   aperta(3, () => manda('KeyI'));
-  aperta(4, () => { if ($('equip').classList.contains('on')) manda('Tab', false, true); });
-  aperta(5, () => { if ($('equip').classList.contains('on')) manda('Tab'); });
+  aperta(4, () => { if (CF || $('equip').classList.contains('on')) manda('Tab', false, true); });
+  aperta(5, () => { if (CF || $('equip').classList.contains('on')) manda('Tab'); });
   aperta(7, () => manda('KeyV'), () => manda('KeyV', true));
   aperta(8, () => manda('KeyM'));
   aperta(9, () => manda('Escape'));
@@ -5307,7 +5307,7 @@ cv.addEventListener('contextrestored', limpaTela); // o celular pode tomar a tel
 cv.addEventListener('contextlost', () => anotaErro('tela perdida', 'o aparelho tomou a memória de vídeo')); // fica em "Último erro", no menu de pausa
 function loop(ts) {
   requestAnimationFrame(loop);
-  if (LEVE && ts - last < 10) return; // telas de 120 Hz: 60 quadros firmes em vez de 120 instáveis
+  const teto = tetoFps(); if (teto && ts - last < (teto === 30 ? 28 : 10)) return; // telas de 120 Hz: 60 quadros firmes em vez de 120 instáveis
   if (LEVE) mede(ts);
   contaFps(ts);
   const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; t0 += dt;
@@ -5334,9 +5334,9 @@ const TUTORIAIS = {
 };
 let TUT = null, tutT = 0, tutAbriu = 0;
 function mostraTutorial(id) {
-  if (TUT || flags['tut_' + id]) return; flags['tut_' + id] = 1; TUT = id; tutAbriu = performance.now(); const [titulo, linhas] = TUTORIAIS[id];
+  if (TUT || !CONF.tuts || flags['tut_' + id]) return; flags['tut_' + id] = 1; TUT = id; tutAbriu = performance.now(); const [titulo, linhas] = TUTORIAIS[id];
   const el = $('tut'); el.querySelector('h2').textContent = titulo;
-  el.querySelector('ul').replaceChildren(...linhas.map(t => no('li', '', t.replace(/#([^#]*)#([^#]*)#/g, (m, toque, tecl) => tecla(toque, tecl)).replace(/^#(.*)#(.*)$/, (m, toque, tecl) => tecla(toque, tecl)))));
+  el.querySelector('ul').replaceChildren(...linhas.map(t => no('li', '', TR(t).replace(/#([^#]*)#([^#]*)#/g, (m, toque, tecl) => tecla(toque, tecl)).replace(/^#(.*)#(.*)$/, (m, toque, tecl) => tecla(toque, tecl)))));
   el.classList.add('on'); document.body.classList.add('tut'); for (const k in keys) keys[k] = 0; stick = { x: 0, y: 0 }; P.moving = false; sfx('tick');
 }
 function fechaTutorial() { if (!TUT) return; TUT = null; $('tut').classList.remove('on'); document.body.classList.remove('tut'); sfx('ok'); }
@@ -5369,6 +5369,7 @@ function vigiaTela(dt) { if ((tutT += dt) < .2) return; tutT = 0; if (mode === '
 // ---------- Quadros por segundo, bem pequeno, para acompanhar no aparelho ----------
 let fpsN = 0, fpsT = 0;
 function contaFps(ts) { fpsN++; if (ts - fpsT < 500) return; if (ts - fpsT < 2000) $('fps').textContent = Math.round(fpsN * 1000 / (ts - fpsT)) + ' FPS'; fpsN = 0; fpsT = ts; }
+window.MENU = { toggleRun, isFull, goFull, exitFull, resize, homeStick, pauseLabels, desenhaTitulo, tecla, sfx: n => sfx(n), get alwaysRun() { return alwaysRun; }, get mode() { return mode; }, get flags() { return flags; }, get paused() { return paused; }, get KB() { return KB; }, get PAD() { return PAD; } }; // para config.js
 // ponte para o som.js: lê o estado e pode embrulhar as funções abaixo, sem mudar o jogo
 window.JOGO = {
   P, NPC, AG, VILL, VILLW, FX, FY, POND, RIVER, STALLS, BUSHES, BUSH, TREES, TG, BIRDS, DUCKS, FOL, FAUNA, VOZ, DN, cam, flags, $, hourF, wind, inPlaza, onRoad, inTall, running, lampOn,

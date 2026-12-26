@@ -25,7 +25,7 @@ window.SOM = (() => {
   };
   // rotas fora da vila: música e ambiente têm o nome da sala; perto do chefe, o tema dele é carregado antes
   const ROTAS = { mata: { chefe: 'anciao', ponto: [640, 1036] }, monte: { chefe: 'senhor', ponto: [640, 176] } };
-  const CFG = Object.assign({ mus: 80, amb: 100, fx: 100, fones: true }, (() => { try { return JSON.parse(localStorage.getItem('rpg_som') || '{}'); } catch (e) { return {}; } })());
+  const PADRAO = { ger: 100, mus: 80, amb: 100, fx: 100, voz: 100, fones: true }, CFG = Object.assign({ ...PADRAO }, (() => { try { return JSON.parse(localStorage.getItem('rpg_som') || '{}'); } catch (e) { return {}; } })());
   const salva = () => { try { localStorage.setItem('rpg_som', JSON.stringify(CFG)); } catch (e) {} };
   let ctx = null, M, LIM, MUS, DUCK, AMB, EFX, UI, REV, REVG = [], IDX = null, SHEET = null, sheetOff = 0, LACOS = {}, espaco = '';
   const BUF = new Map(), RAW = new Map(), usado = {};
@@ -71,7 +71,7 @@ window.SOM = (() => {
     try { ctx = J.AC || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { return; }
     J.AC = ctx; ctx.resume?.().catch(() => {});
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 9; lim.attack.value = .003; lim.release.value = .16;
-    LIM = lim; M = G(0); M.connect(lim).connect(ctx.destination); M.gain.setValueAtTime(0, now()); M.gain.linearRampToValueAtTime(1.7, now() + 1.6);
+    LIM = lim; M = G(0); M.connect(lim).connect(ctx.destination); M.gain.setValueAtTime(0, now()); M.gain.linearRampToValueAtTime(1.7 * CFG.ger / 100, now() + 1.6);
     MUS = G(CFG.mus / 100); DUCK = G(1); DUCK.connect(MUS).connect(M); AMB = G(CFG.amb / 100); AMB.connect(M); EFX = G(CFG.fx / 100); EFX.connect(M); UI = G(CFG.fx / 100); UI.connect(M);
     REV = G(1); for (const k in ESPACOS) { const c = ctx.createConvolver(); c.buffer = impulso(...ESPACOS[k].args); const g = G(0); REV.connect(c).connect(g).connect(M); REVG.push([k, g]); }
     const L = ctx.listener; if (L.forwardX) { L.forwardX.value = 0; L.forwardY.value = 0; L.forwardZ.value = -1; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; } else L.setOrientation?.(0, 0, -1, 0, 1, 0);
@@ -362,7 +362,7 @@ window.SOM = (() => {
     win: () => { if (J.BT) J.BT._fim = 1; vinheta('v_vitoria', 7.2, true); }, lvl: () => { const e = carrega('v_nivel'); setTimeout(() => { if (e.b) vinheta('v_nivel', 4.6); }, 2100); },
   };
   J.sfx = k => { if (ctx && SHEET) try { mapaSfx[k]?.(); } catch (e) { console.warn('som:', k, e); } };
-  J.blip = who => { if (ctx && SHEET) ui('voz', { v: who === 'nar' ? .35 : .8, r: ({ kael: 520, maren: 380, ilse: 350, doran: 200, nar: 260, lira: 620, bram: 260, ...VOZ }[who] || 400) / 262 * rnd(.92, 1.1) * (sonho() ? .94 : 1), wet: sonho() ? 2 : .2 }); };
+  J.blip = who => { if (ctx && SHEET && CFG.voz) ui('voz', { v: (who === 'nar' ? .35 : .8) * CFG.voz / 100, r: ({ kael: 520, maren: 380, ilse: 350, doran: 200, nar: 260, lira: 620, bram: 260, ...VOZ }[who] || 400) / 262 * rnd(.92, 1.1) * (sonho() ? .94 : 1), wet: sonho() ? 2 : .2 }); };
   J.chirp = () => {}; // o canto agora sai das árvores (EVENTOS)
   J.flap = () => { const b = BIRDS.filter(b => b.st === 'f' && b.z < 4)[0]; if (ctx) toca('asas', b ? { x: b.x, y: b.y, R: 260 } : {}); };
   gancho('applyDmg', (t, v, crit) => {
@@ -392,30 +392,16 @@ window.SOM = (() => {
   gancho('pauseMove', d => d && ui('ui_tique'));
 
   // telas que abrem: cada uma tem o seu material
-  for (const [id, f] of [['equip', () => ui('couro', { v: .9 })], ['mapa', () => ui('pano', { v: .8, r: 1.35 })], ['loja', () => { ui('pano', { v: .7 }); ui('moedas', { t: .1, v: .6 }); }], ['saves', () => ui('pano', { v: .5, r: 1.6 })]]) {
+  for (const [id, f] of [['equip', () => ui('couro', { v: .9 })], ['mapa', () => ui('pano', { v: .8, r: 1.35 })], ['loja', () => { ui('pano', { v: .7 }); ui('moedas', { t: .1, v: .6 }); }], ['saves', () => ui('pano', { v: .5, r: 1.6 })], ['conf', () => ui('pano', { v: .5, r: 1.6 })], ['novid', () => ui('pano', { v: .5, r: 1.6 })]]) {
     const el = $(id); if (!el) continue; let on = false; new MutationObserver(() => { const n = el.classList.contains('on'); if (n && !on && ctx && SHEET) f(); on = n; }).observe(el, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // ---------- menu: Pausa › Som ----------
-  const menu = $('pause'), LINHAS = [['som_mus', () => `Música: ${CFG.mus}%`], ['som_amb', () => `Ambiente: ${CFG.amb}%`], ['som_fx', () => `Efeitos: ${CFG.fx}%`], ['som_fones', () => `Saída: ${CFG.fones ? 'fones de ouvido (3D)' : 'alto-falante'}`], ['som_volta', () => 'Voltar']];
-  const bt = (a, t) => { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; return b; };
-  menu.insertBefore(bt('som', 'Som'), menu.querySelector('[data-a="hora"]')); for (const [a, t] of LINHAS) { const b = bt(a, t()); b.style.display = 'none'; menu.appendChild(b); }
-  let guardados = null;
-  function abre(on) {
-    const bs = [...menu.querySelectorAll('button')], meu = b => LINHAS.some(l => l[0] === b.dataset.a); if (on === !!guardados) return;
-    if (on) { guardados = bs.filter(b => !meu(b)).map(b => [b, b.style.display]); for (const [b] of guardados) b.style.display = 'none'; } else { for (const [b, d] of guardados) b.style.display = d; guardados = null; }
-    for (const b of bs) if (meu(b)) b.style.display = on ? '' : 'none'; menu.querySelector('h2').textContent = on ? 'Som' : 'Pausa'; J.pSel = 0; J.pauseMove(0); rotulos();
+  // ---------- volumes e saída: a tela fica em config.js (Configurações › Som) ----------
+  function aplica() {
+    salva(); if (!ctx) return; alvo(M.gain, 1.7 * CFG.ger / 100, .05); alvo(MUS.gain, CFG.mus / 100, .05); alvo(EFX.gain, CFG.fx / 100, .05); alvo(UI.gain, CFG.fx / 100, .05);
+    for (const e of EMISSORES) if (e.no) for (const p of e.no.pan) p.panningModel = CFG.fones ? 'HRTF' : 'equalpower';
   }
-  const rotulos = () => { for (const [a, t] of LINHAS) menu.querySelector(`[data-a="${a}"]`).textContent = t(); };
-  function aplica() { salva(); rotulos(); if (!ctx) return; alvo(MUS.gain, CFG.mus / 100, .05); alvo(EFX.gain, CFG.fx / 100, .05); alvo(UI.gain, CFG.fx / 100, .05); }
-  const pd0 = J.pauseDo; J.pauseDo = a => {
-    if (!a.startsWith('som')) { if (ctx && SHEET) ui('ui_ok'); if (a !== 'full') abre(false); return pd0(a); }
-    if (a === 'som') abre(true); else if (a === 'som_volta') { abre(false); ui('ui_volta'); return; }
-    else if (a === 'som_fones') { CFG.fones = !CFG.fones; for (const e of EMISSORES) if (e.no) for (const p of e.no.pan) p.panningModel = CFG.fones ? 'HRTF' : 'equalpower'; }
-    else { const k = a.slice(4); CFG[k] = CFG[k] <= 0 ? 100 : CFG[k] - 20; }
-    aplica(); if (ctx && SHEET) ui('ui_ok');
-  };
-  const tp0 = J.togglePause; J.togglePause = f => { abre(false); return tp0(f); };
+  const pd0 = J.pauseDo; J.pauseDo = a => { if (ctx && SHEET) ui('ui_ok'); return pd0(a); };
   const dica = document.querySelector('#card p'); if (dica) dica.insertAdjacentHTML('afterend', '<p style="color:#F0C060;font-size:10px">Som em 3D: jogue com fones de ouvido.</p>');
-  return { toca, musica, CFG, EMISSORES, EVENTOS, get estado() { return { ctx: ctx?.state, musica: cur?.n, pos: cur && posAgora(cur), pedido, vozes, emissores: EMISSORES.filter(e => e.no).map(e => e.n + '@' + e.no.g.gain.value.toFixed(3)), efeitos: !!SHEET, atraso: sheetOff, duck: DUCK?.gain.value, buf: [...BUF.keys()], mb: Math.round([...BUF.values()].reduce((s, e) => s + (e.b ? e.b.length * e.b.numberOfChannels * 4 : 0), 0) / 1048576) }; }, get mesa() { return { ctx, M, LIM }; } };
+  return { toca, musica, CFG, PADRAO, aplica, EMISSORES, EVENTOS, get estado() { return { ctx: ctx?.state, musica: cur?.n, pos: cur && posAgora(cur), pedido, vozes, emissores: EMISSORES.filter(e => e.no).map(e => e.n + '@' + e.no.g.gain.value.toFixed(3)), efeitos: !!SHEET, atraso: sheetOff, duck: DUCK?.gain.value, buf: [...BUF.keys()], mb: Math.round([...BUF.values()].reduce((s, e) => s + (e.b ? e.b.length * e.b.numberOfChannels * 4 : 0), 0) / 1048576) }; }, get mesa() { return { ctx, M, LIM }; } };
 })();
