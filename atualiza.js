@@ -76,6 +76,8 @@
         // o que já estava guardado no aparelho abre rápido e não merece aviso
         if (g.feito >= g.total) some(); else if (performance.now() - g.ini > (novato || g.novas ? 400 : 1500)) { t0 ||= g.ini; mostra(g.novas ? 'Baixando atualizações' : 'Baixando o jogo', g.feito, g.total); }
       }
+      // o Artifact regrava as imagens um pouco menores: acerta a conta para o aviso sempre terminar
+      if (conta && (g.feito += v.t[src] - partes.reduce((s, b) => s + b.length, 0)) >= g.total) some();
       tem[src] = v.a[src].slice(0, 12); guarda();
       return new Blob(partes, { type: 'image/webp' });
     };
