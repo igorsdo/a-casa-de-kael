@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-26d',
+    pt: ['Casa do Kael reformada', 'As vigas, os postes e a moldura das paredes agora têm a mesma arte desenhada do resto da casa, nos dois andares.'],
+    en: ["Kael's house renovated", 'The beams, posts and wall frames now have the same hand-drawn art as the rest of the house, on both floors.'],
+    es: ['La casa de Kael, renovada', 'Las vigas, los postes y el marco de las paredes ahora tienen el mismo arte dibujado que el resto de la casa, en los dos pisos.'] },
   { d: '2026-12-26c',
     pt: ['Menus completos', 'Configurações novas, na tela inicial e na pausa: gráficos, resolução, limite de quadros, brilho e cinco volumes de som.', 'O jogo agora fala português, inglês e espanhol.', 'Acessibilidade: falas maiores, letra simples, alto contraste, ajuste para daltonismo, combo automático e menos tremor.', 'Botões para canhotos, com tamanho e visibilidade à sua escolha.', 'Este histórico, para você saber o que mudou.'],
     en: ['Complete menus', 'New settings on the title screen and in the pause menu: graphics, resolution, frame limit, brightness and five sound volumes.', 'The game now speaks Portuguese, English and Spanish.', 'Accessibility: larger dialogue, simple font, high contrast, colour-blind adjustment, automatic combos and less screen shake.', 'Left-handed buttons, with the size and visibility you choose.', 'This history, so you know what changed.'],

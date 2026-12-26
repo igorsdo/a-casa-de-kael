@@ -81,27 +81,32 @@ const C = {
   fl: ['#6b4227', '#714629', '#663e24', '#76492b', '#5f3a21'], flSeam: '#28160b',
 };
 function px(x, a, b, c) { x.fillStyle = c; x.fillRect(a | 0, b | 0, 1, 1); }
-function bolt(x, a, b) { R(x, C.iron, a, b, 2, 2); px(x, a, b, C.ironHi); }
-function plate(x, a, b, w, h) { R(x, C.brassLo, a, b, w, h); R(x, C.brass, a, b, w - 1, h - 1); R(x, C.brassHi, a, b, w - 1, 1); bolt(x, a + 1, b + 1); if (h > 5) bolt(x, a + 1, b + h - 3); }
-// Viga de madeira com contorno, chanfro e veios
+function bolt(x, a, b) {
+  x.fillStyle = C.out; x.beginPath(); x.arc(a + 1, b + 1.1, 1.2, 0, 7); x.fill();
+  x.fillStyle = C.ironHi; x.beginPath(); x.arc(a + .8, b + .8, .6, 0, 7); x.fill();
+}
+function plate(x, a, b, w, h) { // chapa de latão com cantos redondos e cravos
+  x.fillStyle = C.out; x.beginPath(); x.roundRect(a - .4, b - .4, w + .8, h + .8, 1.4); x.fill();
+  const g = x.createLinearGradient(a, b, a + w * .5, b + h); g.addColorStop(0, '#d9b868'); g.addColorStop(.5, '#a8823e'); g.addColorStop(1, '#6e5024');
+  x.fillStyle = g; x.beginPath(); x.roundRect(a, b, w, h, 1); x.fill();
+  bolt(x, a + 1, b + 1); if (h > 5) bolt(x, a + 1, b + h - 3);
+}
+// Viga de madeira: usa o poste desenhado na textura do reboco. Deitada, a peça é transposta e a luz da esquerda passa para cima
 function beam(x, a, b, w, h, r, vertical) {
-  R(x, C.out, a, b, w, h);
-  const base = C.wd[(r() * C.wd.length) | 0];
-  R(x, base, a + 1, b + 1, w - 2, h - 2);
-  if (!vertical) {
-    R(x, C.wdHi, a + 1, b + 1, w - 2, 1); if (h > 5) R(x, C.wdHi2, a + 2, b + 1, w - 4, 1);
-    R(x, C.wdLo, a + 1, b + h - 2, w - 2, 1);
-    for (let i = 0; i < w / 5; i++) { const gy = b + 2 + ((r() * (h - 4)) | 0); R(x, r() < .5 ? C.wdLo : '#8b5a33', a + 2 + r() * (w - 12), gy, 4 + r() * 12, 1); }
-  } else {
-    R(x, C.wdHi, a + 1, b + 1, 1, h - 2); R(x, C.wdLo, a + w - 2, b + 1, 1, h - 2);
-    for (let i = 0; i < h / 5; i++) { const gx = a + 2 + ((r() * (w - 4)) | 0); R(x, r() < .5 ? C.wdLo : '#8b5a33', gx, b + 2 + r() * (h - 12), 1, 4 + r() * 10); }
+  const L = vertical ? h : w, G = vertical ? w : h, sx = 73, sy = 40, sw = 23, sh = 300, seg = sh * G / sw;
+  x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.imageSmoothingEnabled = true;
+  x.translate(a, b); if (!vertical) x.transform(0, 1, 1, 0, 0, 0);
+  for (let y = -r() * seg, k = 0; y < L; y += seg, k++) { // trechos espelhados, para o veio não ter emenda
+    x.save(); x.translate(0, k % 2 ? y + seg : y); if (k % 2) x.scale(1, -1);
+    x.drawImage(TEX.reboco, sx, sy, sw, sh, 0, 0, G, seg + .2); x.restore();
   }
+  x.strokeStyle = C.out; x.lineWidth = .8; x.strokeRect(.2, .2, G - .4, L - .4);
+  x.restore();
 }
 // Mão-francesa diagonal
 function brace(x, x0, y0, x1, y1, r) {
-  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-  for (let i = 0; i <= n; i++) { const X = x0 + (x1 - x0) * i / n, Y = y0 + (y1 - y0) * i / n; R(x, C.out, X - 1, Y - 2, 6, 6); }
-  for (let i = 0; i <= n; i++) { const X = x0 + (x1 - x0) * i / n, Y = y0 + (y1 - y0) * i / n; R(x, C.wd[0], X, Y - 1, 4, 4); px(x, X, Y - 1, C.wdHi); px(x, X + 3, Y + 2, C.wdLo); }
+  const L = Math.hypot(x1 - x0, y1 - y0);
+  x.save(); x.translate(x0, y0); x.rotate(Math.atan2(y1 - y0, x1 - x0)); beam(x, 0, -3, L, 6, r); x.restore();
 }
 // Parede de pedra: blocos irregulares com luz em cima, sombra embaixo e cantos arredondados
 function stones(x, a, b, w, h, r, rowH = 7) {
@@ -181,13 +186,13 @@ function backWall(x, r, posts, tipo) {
   // sombra no pé da parede e escurecido em cima
   const g1 = x.createLinearGradient(0, 22, 0, 94); g1.addColorStop(0, 'rgba(10,8,12,.35)'); g1.addColorStop(.3, 'rgba(10,8,12,0)'); g1.addColorStop(1, 'rgba(10,8,12,.25)');
   x.fillStyle = g1; x.fillRect(24, 22, 432, 72);
-  beam(x, 24, 22, 432, 8, r);
-  for (const p of posts) {
-    beam(x, p, 22, 9, 72, r, true);
-    if (p > 60) brace(x, p - 18, 30, p - 2, 46, r);
-    if (p < 420) brace(x, p + 10, 46, p + 24, 30, r);
-    plate(x, p + 1, 26, 7, 5); plate(x, p + 1, 84, 7, 6);
+  for (const p of posts) { // mãos-francesas primeiro: as pontas somem atrás do poste e da viga
+    if (p > 60) brace(x, p - 22, 26, p + 3, 51, r);
+    if (p < 420) brace(x, p + 6, 51, p + 31, 26, r);
+    R(x, 'rgba(10,8,12,.28)', p + 9, 30, 2, 58); beam(x, p, 22, 9, 72, r, true);
   }
+  beam(x, 24, 22, 432, 8, r);
+  for (const p of posts) { plate(x, p + 1, 26, 7, 5); plate(x, p + 1, 82, 7, 5); }
   beam(x, 24, 88, 432, 7, r); // rodapé grosso
   R(x, 'rgba(0,0,0,.35)', 24, 95, 432, 3); // sombra no chão
 }
@@ -561,12 +566,12 @@ const rooms = {};
 function buildCima() {
   const r = rng(7), [c, x] = mk(RW * 3, RH * 3); x.scale(3, 3);
   R(x, '#0d0f16', 0, 0, RW, RH);
-  backWall(x, r, [120, 240, 356], 'reboco');
+  backWall(x, r, [], 'reboco');
   planks(x, 24, 95, 432, 158, r); pisoDesenhado(x);
   roomFrame(x, r);
   // abertura da escada que desce (canto direito)
   R(x, '#0e0805', 404, 100, 46, 54);
-  for (let i = 0; i < 6; i++) { const yy = 102 + i * 8, d = i * 5; R(x, C.out, 406, yy, 44, 7); R(x, `rgb(${120 - d * 2},${76 - d},${42 - d})`, 407, yy, 42, 4); R(x, '#a8703f', 407, yy, 42, 1); R(x, 'rgba(0,0,0,.45)', 407, yy + 4, 42, 2); }
+  for (let i = 0; i < 6; i++) { const yy = 102 + i * 8; beam(x, 406, yy, 44, 6, r); R(x, `rgba(10,5,2,${.08 * i})`, 406, yy, 44, 6); }
   const gd = x.createLinearGradient(0, 100, 0, 154); gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,.7)'); x.fillStyle = gd; x.fillRect(404, 100, 46, 54);
   beam(x, 398, 96, 8, 60, r, true); beam(x, 398, 94, 58, 6, r); plate(x, 399, 95, 6, 6);
   decoCima(x, r); emAlta(c, RW, RH, 3);
@@ -604,18 +609,6 @@ function buildBaixo() {
   backWall(x, r, [140, 262, 372], 'pedra');
   planks(x, 24, 95, 432, 158, r); pisoDesenhado(x);
   roomFrame(x, r);
-  // lareira de pedra com arco
-  R(x, C.out, 30, 22, 80, 76);
-  stones(x, 31, 22, 78, 75, rng(21), 6);
-  R(x, C.out, 46, 54, 48, 42); vg(x, 47, 55, 46, 41, ['#0a0504', '#2a1712', '#4a2618']);
-  for (let yy = 62; yy < 92; yy += 5) for (let xx = 52 + ((yy / 5) % 2) * 4; xx < 88; xx += 8) { R(x, 'rgba(90,40,20,.45)', xx, yy, 7, 4); px(x, xx, yy, 'rgba(150,70,30,.5)'); }
-  hg(x, 47, 55, 5, 41, ['rgba(0,0,0,.6)', 'rgba(0,0,0,0)']); hg(x, 88, 55, 6, 41, ['rgba(0,0,0,0)', 'rgba(0,0,0,.6)']); // paredes internas
-  x.fillStyle = C.out; x.beginPath(); x.ellipse(70, 56, 25, 9, 0, Math.PI, 0); x.fill();
-  for (let i = 0; i < 9; i++) { const t = Math.PI + i * Math.PI / 8, X = 70 + Math.cos(t) * 23, Y = 57 + Math.sin(t) * 8; R(x, C.st[i % 4], X - 3, Y - 3, 6, 5); px(x, X - 2, Y - 3, C.stHi2); }
-  R(x, '#3a2a20', 52, 88, 36, 5); R(x, '#5e3a20', 54, 86, 14, 4); R(x, '#7a4c2a', 66, 87, 16, 3); R(x, '#a8703f', 55, 86, 10, 1); // lenha
-  beam(x, 26, 48, 88, 7, r); plate(x, 27, 49, 6, 5); plate(x, 107, 49, 6, 5);
-  candle(x, 34, 40); jar('#7d9cb0')(x, 96, 48); pot(x, 84, 48);
-  soft(x, 72, 103, 44, 4, .5); box3(x, 30, 92, 80, 5, 4, rng(22), { noShadow: 1, top: ['#9aa8b6', '#6a7888'], front: ['#56606e', '#2e3440'], planksFront: 10 }); // soleira de pedra
   cen(x, 'd_tapete_entrada', 240, 249, 56, 28);
   // porta de entrada (na parede da frente): a parede é baixa, então aparece a parte de cima da porta
   { const im = CEN.d_porta; if (im) { const h = 38 * im.height / im.width; R(x, C.out, 220, 243, 40, 21); x.save(); x.beginPath(); x.rect(221, 244, 38, 19); x.clip(); cen(x, 'd_porta', 240, 244 + h, 38, h); x.restore(); } }
@@ -647,7 +640,7 @@ function buildBaixo() {
       { r: [206, 30, 50, 66], t: 'Examinar', say: () => [{ s: 'kael', e: 'piscando', t: 'Ervas e potes da vó. Ela diz que a de cheiro azedo cura dor de barriga. Eu prefiro não testar.' }] },
     ],
     exits: [{ r: [216, 247, 48, 10], to: 'vila', at: [235, 284], face: 'down', cond: () => flags.maren && flags.doran, deny: () => doorSay() }, { r: [400, 96, 44, 12], to: 'cima', at: [426, 162], face: 'down' }],
-    lights: [{ type: 'shaft', x: 166, w: 32, y: 38 }, { type: 'shaft', x: 284, w: 32, y: 38 }, { type: 'fire', x: 70, y: 84 }, { type: 'forge', x: 375, y: 116 }, { type: 'candle', x: 35, y: 37 }, { type: 'lamp', x: 200, y: 80 }, { type: 'lamp', x: 250, y: 50 }],
+    lights: [{ type: 'shaft', x: 166, w: 32, y: 38 }, { type: 'shaft', x: 284, w: 32, y: 38 }, { type: 'fire', x: 70, y: 84 }, { type: 'forge', x: 375, y: 116 }, { type: 'lamp', x: 200, y: 80 }, { type: 'lamp', x: 250, y: 50 }],
     npcs: ['doran'],
   };
 }
