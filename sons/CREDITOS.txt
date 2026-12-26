@@ -1,0 +1,13 @@
+SONS E TRILHA DO JOGO
+Músicas (titulo, casa, vila_dia, vila_noite, rota, taverna, mata, monte, batalha*, chefe*, anciao*, senhor*, v_*): compostas para este jogo (ferramentas/trilha.py),
+tocadas com o banco de instrumentos MuseScore General (licença MIT).
+
+Gravações de ambiente (projeto Blanket)
+ pássaros: kvgarlic (CC0) | gente: stephan (domínio público) | fogo: ezwa (domínio público)
+ noite de verão: Lisa Redfern (domínio público) | água: gluckose (CC0) | vento: felix.blume (CC0)
+
+Efeitos
+ Kenney RPG Audio, Impact Sounds e Foley Sounds (CC0)
+ Clipes CC0 do ESC-50 (freesound): Everard, ReadeOnly, maphill, toiletrolltube, kyles, RutgerMuller, morosopher, edhutschek,
+ nigelcoop, videog, jsbarrett, odilonmarcenaro, swiftoid, rickyjezz, caculo, sagetyrtle, scottemoil, Eneasz, Erik Pritzens, urupin
+ Patos, coruja, pombos, asas, magias, criaturas e o toque da bigorna: sintetizados (ferramentas/sons.py)

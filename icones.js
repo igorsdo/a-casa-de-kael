@@ -1,0 +1,109 @@
+// Ícones dos itens. Cada um é desenhado em uma grade de 48x48 (com o dobro de amostragem). Cada peça ganha
+// sombra própria, luz quente no alto à esquerda e textura do material; no fim entram a sombra no chão, o
+// pontilhado de pixel art e um contorno escuro, para todos parecerem do mesmo jogo.
+(() => {
+  const S = 96, N = 48; // desenha em 96, reduz para 48
+  const novo = n => { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; };
+  const LINHA = '#1c1018';
+  const MATERIAL = new WeakMap(); // cada degradê lembra de que material é, para a textura certa
+  const paradas = (g, cores) => { cores.forEach((k, i) => g.addColorStop(i / (cores.length - 1), k)); if (cores.mat) MATERIAL.set(g, cores.mat); return g; };
+  const lin = (x, a, b, c, d, cores) => paradas(x.createLinearGradient(a, b, c, d), cores);
+  const rad = (x, cx, cy, r, cores) => paradas(x.createRadialGradient(cx - r * .35, cy - r * .4, r * .05, cx, cy, r * 1.15), cores);
+  let sorte = 1; const az = () => (sorte = sorte * 16807 % 2147483647) / 2147483647;
+  function textura(x, mat) { // desenhada por dentro da peça (já recortada)
+    const risca = (x0, y0, x1, y1, cor, w) => { x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2 + (az() - .5) * 8, (y0 + y1) / 2 + (az() - .5) * 8, x1, y1); x.strokeStyle = cor; x.lineWidth = w; x.stroke(); };
+    const pinta = (n, w, h, cores) => { for (let i = 0; i < n; i++) { x.fillStyle = cores[i % cores.length]; x.fillRect(az() * 96, az() * 96, w, h); } };
+    if (mat === 'madeira') { for (let y = -90; y < 96; y += 6) { risca(0, y + 96, 96, y, 'rgba(48,20,4,.55)', 2); risca(3, y + 99, 99, y + 3, 'rgba(255,216,160,.3)', 1.4); } pinta(50, 4, 2, ['rgba(40,16,2,.5)']); }
+    else if (mat === 'metal') { for (let i = 0; i < 26; i++) { const a = az() * 96, b = az() * 96, c = 6 + az() * 14; risca(a, b, a + c, b - c, i % 2 ? 'rgba(255,255,255,.6)' : 'rgba(20,28,44,.45)', 1.4); } pinta(90, 2, 2, ['rgba(30,36,52,.35)', 'rgba(255,255,255,.35)']); }
+    else if (mat === 'ouro') { pinta(240, 2, 2, ['rgba(170,96,0,.35)', 'rgba(255,250,200,.65)', 'rgba(190,120,10,.22)']); for (let i = 0; i < 8; i++) { const a = az() * 96, b = az() * 96; risca(a, b, a + 9, b - 9, 'rgba(255,255,230,.55)', 1.6); } }
+    else if (mat === 'pedra') { pinta(380, 2, 2, ['rgba(20,26,30,.45)', 'rgba(230,240,240,.3)', 'rgba(70,80,72,.35)']); for (let i = 0; i < 7; i++) { const a = az() * 96, b = az() * 96, c = a + (az() - .5) * 26, d = b + az() * 22; risca(a, b, c, d, 'rgba(16,20,24,.6)', 1.6); risca(a + 2, b + 1, c + 2, d + 1, 'rgba(230,240,245,.35)', 1); } }
+    else if (mat === 'couro') { pinta(320, 2, 2, ['rgba(30,10,0,.4)', 'rgba(255,200,150,.22)']); for (let i = 0; i < 16; i++) { const a = az() * 96, b = az() * 96; risca(a, b, a + (az() - .5) * 16, b + (az() - .5) * 10, 'rgba(40,14,2,.45)', 1.4); } }
+    else { pinta(260, 2, 2, ['rgba(40,6,24,.26)', 'rgba(255,246,220,.24)']); }
+  }
+  function peca(x, traca, cor, borda = 2.6) {
+    const faz = () => { x.beginPath(); traca(x); };
+    faz(); x.lineJoin = 'round'; if (borda) { x.lineWidth = borda * 2; x.strokeStyle = LINHA; x.stroke(); } x.fillStyle = cor; x.fill();
+    if (!borda) return;
+    // volume: sombra fria na borda de baixo/direita, luz quente na de cima/esquerda, sempre em relação à tela
+    x.save(); faz(); x.clip();
+    const m = x.getTransform().inverse(), lado = (d, w, c) => { x.save(); x.translate(m.a * d + m.c * d, m.b * d + m.d * d); faz(); x.lineWidth = w; x.strokeStyle = c; x.stroke(); x.restore(); };
+    x.save(); x.resetTransform(); textura(x, MATERIAL.get(cor)); x.restore();
+    lado(-6, 13, 'rgba(40,8,48,.24)'); lado(-3.5, 7, 'rgba(30,6,36,.36)'); lado(3, 4.5, 'rgba(255,236,180,.72)');
+    x.restore();
+  }
+  const poli = pts => x => { pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+  const oval = (cx, cy, rx, ry, rot = 0) => x => x.ellipse(cx, cy, rx, ry, rot, 0, 7);
+  const caixa = (a, b, w, h, r) => x => x.roundRect(a, b, w, h, r);
+  const risco = (x, pts, cor, w) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineCap = x.lineJoin = 'round'; x.strokeStyle = cor; x.lineWidth = w; x.stroke(); };
+  const luz = (x, cx, cy, rx, ry, a = .55, rot = -.6) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, rot, 0, 7); x.fillStyle = `rgba(255,252,235,${a})`; x.fill(); };
+  const estrela = (x, cx, cy, r) => { risco(x, [[cx - r, cy], [cx + r, cy]], '#fff', 2.2); risco(x, [[cx, cy - r], [cx, cy + r]], '#fff', 2.2); };
+  const aura = (x, cx, cy, r, rgb, a = .6) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+  const folha = (x, cx, cy, c, ang, cores = ['#b4e270', '#5a9a34', '#2c5a20']) => { x.save(); x.translate(cx, cy); x.rotate(ang); peca(x, p => { p.moveTo(0, 0); p.quadraticCurveTo(c * .45, -c * .42, c, 0); p.quadraticCurveTo(c * .45, c * .42, 0, 0); }, lin(x, 0, -c * .3, c * .4, c * .3, cores), 2); risco(x, [[2, 0], [c * .8, 0]], 'rgba(20,50,10,.6)', 1.6); x.restore(); };
+  const de = (mat, cores) => Object.assign(cores, { mat });
+  const madeira = de('madeira', ['#d49a5c', '#8e5a30', '#3c2010']), aco = de('metal', ['#f4f8fc', '#94a4b4', '#3a4656']), pedra = de('pedra', ['#c8d0d4', '#6e7a84', '#2a343c']), ouro = de('ouro', ['#fff0a8', '#d89c2c', '#6a400a']), couro = de('couro', ['#c07e48', '#74401e', '#341808']);
+
+  const frasco = (x, claro, meio, escuro) => {
+    peca(x, p => { p.moveTo(38, 30); p.lineTo(58, 30); p.lineTo(58, 40); p.bezierCurveTo(82, 50, 80, 88, 48, 88); p.bezierCurveTo(16, 88, 14, 50, 38, 40); p.closePath(); }, lin(x, 20, 30, 78, 86, ['#f0fbfb', '#a8cfd4', '#5a8a92']));
+    x.save(); x.beginPath(); x.moveTo(40, 42); x.bezierCurveTo(20, 52, 20, 83, 48, 83); x.bezierCurveTo(76, 83, 76, 52, 56, 42); x.clip(); x.fillStyle = rad(x, 48, 68, 28, [claro, meio, escuro]); x.fillRect(16, 53, 64, 34); x.restore();
+    peca(x, oval(48, 54, 23, 3), claro, 0); peca(x, caixa(34, 24, 28, 9, 3), lin(x, 34, 24, 34, 33, ['#e8f6f6', '#7aa6ae'])); peca(x, caixa(39, 8, 18, 17, 4), lin(x, 39, 8, 57, 25, madeira));
+    luz(x, 31, 61, 4, 12, .7, .35); luz(x, 58, 76, 3, 3, .5); risco(x, [[38, 34], [58, 34]], couro[1], 3);
+  };
+  const colar = (x, pendente) => { for (const [w, c] of [[7, LINHA], [3.6, '#b8884c']]) { x.beginPath(); x.moveTo(14, 8); x.quadraticCurveTo(26, 40, 48, 42); x.quadraticCurveTo(70, 40, 82, 8); x.strokeStyle = c; x.lineWidth = w; x.stroke(); } peca(x, caixa(42, 36, 12, 14, 4), lin(x, 42, 36, 54, 50, aco)); pendente(); };
+  const espada = (x, lamina, fio, guarda) => { x.save(); x.translate(48, 48); x.rotate(Math.PI / 4);
+    peca(x, poli([[0, -52], [9, -40], [8, 16], [-8, 16], [-9, -40]]), lin(x, -9, 0, 9, 0, lamina)); risco(x, [[0, -44], [0, 12]], fio, 3); risco(x, [[-5.5, -38], [-5, 12]], 'rgba(255,255,255,.55)', 2);
+    peca(x, caixa(-21, 15, 42, 9, 4), lin(x, 0, 15, 0, 24, guarda)); peca(x, caixa(-5.5, 23, 11, 20, 3), lin(x, -6, 0, 6, 0, couro)); for (const y of [27, 32, 37]) risco(x, [[-5, y + 2], [5, y - 2]], '#2a1408', 2); peca(x, oval(0, 47, 7.5, 7), rad(x, 0, 47, 8, guarda)); x.restore(); };
+  const haste = (x, a, b, c, d, cores) => { risco(x, [[a, b], [c, d]], LINHA, 14); risco(x, [[a, b], [c, d]], cores[1], 9); risco(x, [[a + 2, b + 2], [c + 2, d + 2]], cores[2] || '#1e3a12', 3.6); risco(x, [[a - 2.4, b - 2.4], [c - 2.4, d - 2.4]], cores[0], 2.2); x.save(); x.setLineDash([3, 6]); risco(x, [[a, b], [c, d]], 'rgba(30,12,2,.5)', 2); x.restore(); };
+  const escudoForma = p => { p.moveTo(14, 16); p.quadraticCurveTo(48, 2, 82, 16); p.quadraticCurveTo(82, 66, 48, 90); p.quadraticCurveTo(14, 66, 14, 16); };
+
+  const D = {
+    erva(x) { haste(x, 46, 88, 48, 40, ['#8cc650', '#4e8a2e']); for (const [a, b, c, g] of [[47, 72, 36, -2.7], [48, 70, 36, -.45], [47, 54, 33, -2.35], [48, 52, 33, -.8], [48, 42, 34, -1.57]]) folha(x, a, b, c, g); peca(x, caixa(37, 73, 21, 8, 3), lin(x, 37, 73, 37, 81, ['#e8c488', '#8a5a2a'])); },
+    amora(x) { folha(x, 46, 26, 34, -2.6); folha(x, 48, 26, 32, -.4); haste(x, 48, 30, 52, 10, ['#8cc650', '#4e7a2e']); for (const [cx, cy] of [[30, 48], [64, 46], [48, 66]]) { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, X = cx + Math.cos(a) * 11, Y = cy + Math.sin(a) * 11; peca(x, oval(X, Y, 8.5, 8.5), rad(x, X, Y, 9, ['#ff9ab0', '#c02a54', '#5a0a2a']), 2); } peca(x, oval(cx, cy, 9, 9), rad(x, cx, cy, 9, ['#ffb8c8', '#d4386a', '#70103a']), 1.4); luz(x, cx - 4, cy - 5, 3.4, 2.4, .8); } },
+    cogumelo(x) { peca(x, p => { p.moveTo(38, 46); p.lineTo(58, 46); p.bezierCurveTo(58, 66, 68, 86, 48, 86); p.bezierCurveTo(28, 86, 38, 66, 38, 46); }, lin(x, 32, 50, 64, 80, ['#fff6e0', '#e0cca4', '#a8906a'])); peca(x, p => { p.moveTo(8, 48); p.bezierCurveTo(8, 2, 88, 2, 88, 48); p.quadraticCurveTo(48, 62, 8, 48); }, rad(x, 48, 30, 42, ['#f49a62', '#c04a28', '#6a1c14'])); for (const [a, b, r] of [[28, 34, 6], [52, 20, 7], [70, 38, 5], [45, 42, 4]]) peca(x, oval(a, b, r, r * .75), '#fbeed0', 1.2); luz(x, 27, 23, 10, 4.5, .45); },
+    pingente(x) { colar(x, () => { peca(x, oval(48, 66, 23, 23), rad(x, 48, 66, 24, de('metal', ['#dce4e8', '#74808a', '#222a32']))); peca(x, oval(48, 66, 15, 15), rad(x, 48, 66, 16, ['#6a747c', '#3a444c', '#222a30']), 1.6); aura(x, 48, 66, 20, '120,250,230', .55); risco(x, [[48, 54], [48, 78]], '#a8fff0', 4); risco(x, [[40, 61], [56, 61]], '#a8fff0', 4); risco(x, [[48, 68], [57, 74]], '#a8fff0', 3.4); luz(x, 35, 55, 5, 3, .7); }); },
+    diario(x) { peca(x, caixa(20, 10, 62, 78, 5), '#e8dcc0'); for (const y of [80, 84]) risco(x, [[24, y], [78, y]], '#a89878', 1.4); peca(x, caixa(14, 8, 62, 74, 6), lin(x, 14, 8, 76, 82, couro)); peca(x, caixa(14, 8, 14, 74, 5), lin(x, 14, 8, 28, 8, ['#4a2610', '#7a4420', '#3a1c0a']), 1.4); for (const y of [22, 42, 62]) risco(x, [[14, y], [28, y]], ouro[1], 3); peca(x, oval(51, 40, 15, 15), rad(x, 51, 40, 16, ouro), 2); risco(x, [[51, 31], [51, 49]], '#6a4410', 3.4); risco(x, [[45, 37], [57, 37]], '#6a4410', 3.4); peca(x, caixa(62, 58, 20, 12, 3), lin(x, 62, 58, 62, 70, ouro)); peca(x, poli([[38, 82], [48, 82], [48, 94], [43, 89], [38, 94]]), '#b83a32', 2); risco(x, [[34, 14], [70, 14]], 'rgba(255,220,170,.45)', 2.4); },
+    pao(x) { peca(x, oval(48, 58, 40, 27), rad(x, 48, 54, 42, ['#f0b864', '#b86a28', '#6a3410'])); peca(x, oval(46, 49, 32, 16), rad(x, 46, 49, 32, ['#ffd890', '#dc9a48', '#b06a28']), 0); for (const a of [28, 46, 64]) { risco(x, [[a - 5, 58], [a + 8, 38]], '#8a4a18', 7); risco(x, [[a - 4, 56], [a + 7, 40]], '#ffe8b0', 3.6); } luz(x, 27, 45, 8, 4, .45); for (const [a, b] of [[36, 68], [56, 66], [70, 56], [24, 58]]) peca(x, oval(a, b, 2, 1.4), '#fff0c0', 0); },
+    carne(x) { haste(x, 58, 60, 78, 78, ['#fffaf0', '#e8dcc4']); for (const [a, b] of [[84, 76], [76, 84]]) peca(x, oval(a, b, 8, 8), rad(x, a, b, 8, ['#fffaf0', '#e8dcc4', '#b0a084'])); peca(x, p => { p.moveTo(14, 20); p.bezierCurveTo(34, 0, 70, 14, 72, 42); p.bezierCurveTo(74, 70, 44, 74, 24, 62); p.bezierCurveTo(4, 50, 2, 32, 14, 20); }, rad(x, 40, 38, 36, ['#f8988a', '#bc4038', '#6a1a1a'])); risco(x, [[22, 40], [36, 30], [48, 36], [60, 30]], '#ffd0c0', 3.4); risco(x, [[28, 54], [42, 48], [54, 54]], '#ffc0b0', 2.6); luz(x, 26, 24, 9, 5, .5); },
+    essencia(x) { aura(x, 48, 52, 46, '120,250,225', .6); peca(x, p => { p.moveTo(48, 6); p.bezierCurveTo(58, 28, 76, 42, 76, 60); p.bezierCurveTo(76, 96, 20, 96, 20, 60); p.bezierCurveTo(20, 42, 38, 28, 48, 6); }, rad(x, 48, 58, 34, ['#eafffa', '#52e0cc', '#146a78'])); risco(x, [[40, 66], [46, 56], [56, 58], [58, 68], [50, 74]], '#eafffa', 3.6); luz(x, 34, 48, 5, 10, .75, .5); estrela(x, 80, 24, 7); estrela(x, 14, 34, 5); },
+    metal(x) { for (const [pts, face] of [[[[6, 70], [20, 34], [42, 40], [50, 80], [24, 86]], [[20, 34], [42, 40], [28, 56]]], [[[38, 76], [48, 24], [74, 14], [90, 46], [84, 82], [56, 90]], [[48, 24], [74, 14], [68, 42]]]]) { peca(x, poli(pts), lin(x, pts[1][0], pts[1][1], pts[3][0], pts[3][1], de('pedra', ['#c8d4de', '#5c6876', '#222c38']))); peca(x, poli(face), lin(x, face[0][0], face[0][1], face[2][0], face[2][1], aco), 0); } risco(x, [[68, 42], [72, 66], [56, 90]], '#2a323c', 2.4); risco(x, [[68, 42], [90, 46]], '#98a4b0', 2); estrela(x, 72, 24, 7); },
+    runa(x) { peca(x, poli([[26, 10], [70, 6], [86, 50], [64, 90], [22, 80], [10, 38]]), rad(x, 48, 48, 44, de('pedra', ['#aab8c0', '#5a686e', '#1e262c']))); peca(x, poli([[28, 16], [68, 12], [76, 38], [18, 40]]), 'rgba(255,255,255,.14)', 0); aura(x, 48, 50, 30, '140,230,255', .55); for (const [w, c] of [[8, '#2a7a9a'], [4, '#c8f8ff']]) { risco(x, [[48, 24], [48, 74]], c, w); risco(x, [[48, 32], [64, 46], [48, 56]], c, w); risco(x, [[48, 62], [34, 50]], c, w); } },
+    madeira(x) { for (const [a, b] of [[8, 54], [24, 46], [14, 24]].map((p, i) => i === 2 ? [18, 24] : p)) { peca(x, caixa(a, b, 68, 28, 11), lin(x, a, b, a, b + 28, madeira)); for (const [u, v, w] of [[26, 8, 26], [34, 18, 22]]) risco(x, [[a + u, b + v], [a + u + w, b + v]], '#5a3418', 2.2); peca(x, oval(a + 11, b + 14, 10, 13), rad(x, a + 11, b + 14, 13, ['#ffe4b4', '#dcaa6c', '#a87040']), 2); for (const r of [6.5, 3]) { x.beginPath(); x.ellipse(a + 11, b + 14, r * .8, r, 0, 0, 7); x.strokeStyle = '#94602e'; x.lineWidth = 1.6; x.stroke(); } } },
+    moeda(x) { for (const [a, b] of [[34, 70], [34, 60], [34, 50]]) { peca(x, oval(a, b, 27, 13), lin(x, 8, b, 62, b, ouro)); peca(x, oval(a, b - 4, 27, 11), rad(x, a, b - 4, 28, ouro), 1); } peca(x, oval(64, 56, 25, 27), rad(x, 64, 56, 28, ouro)); peca(x, oval(64, 56, 17, 19), rad(x, 64, 56, 20, ['#ffe27a', '#d89c2c', '#a8701c']), 1.4); risco(x, [[64, 44], [64, 68]], '#fff0a8', 4); risco(x, [[56, 52], [72, 52]], '#fff0a8', 4); luz(x, 52, 40, 6, 3, .8); estrela(x, 80, 30, 6); },
+    pocao(x) { frasco(x, '#ff9aa4', '#d82c46', '#6a0a1e'); estrela(x, 74, 24, 6); },
+    tonico(x) { frasco(x, '#b4e6ff', '#2c80d8', '#10285a'); estrela(x, 74, 24, 6); },
+    raiz(x) { for (const [w, c] of [[17, LINHA], [11.5, '#a87c54'], [3, '#e0c098']]) { const d = w === 3 ? -2 : 0; x.lineCap = 'round'; x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(20 + d, 82 + d); x.quadraticCurveTo(46 + d, 76 + d, 58 + d, 36 + d); x.stroke(); x.lineWidth = w * .62; x.beginPath(); x.moveTo(42 + d, 68 + d); x.quadraticCurveTo(60, 66 + d, 76 + d, 80 + d); x.moveTo(52 + d, 54 + d); x.quadraticCurveTo(36, 48 + d, 24 + d, 52 + d); x.stroke(); } folha(x, 58, 34, 30, -1.9); folha(x, 60, 34, 30, -.8); folha(x, 60, 36, 26, .1); },
+    lume(x) { aura(x, 48, 36, 46, '255,214,110', .7); haste(x, 48, 90, 48, 46, ['#7ac494', '#3a7a5a']); folha(x, 46, 76, 30, -2.6, ['#9ae0b0', '#4a9a6a', '#205040']); folha(x, 50, 70, 30, -.5, ['#9ae0b0', '#4a9a6a', '#205040']); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 - 1.57, X = 48 + Math.cos(a) * 19, Y = 36 + Math.sin(a) * 18; peca(x, oval(X, Y, 15, 10, a), rad(x, X, Y, 16, ['#fffbe0', '#ffd460', '#d8862c']), 2); } peca(x, oval(48, 36, 10, 10), rad(x, 48, 36, 11, ['#fff', '#ffb040', '#c85a14']), 2); estrela(x, 80, 14, 6); },
+    espada(x) { espada(x, de('madeira', ['#e8b878', '#a06c38', '#522e14']), '#7a4a24', madeira); },
+    espadaref(x) { espada(x, de('metal', ['#c8f0b0', '#4a8a6e', '#123a3a']), '#d8ffe0', ouro); estrela(x, 80, 14, 7); },
+    escudo(x) { peca(x, oval(48, 48, 40, 40), lin(x, 14, 14, 82, 82, aco)); peca(x, oval(48, 48, 32, 32), rad(x, 48, 48, 34, madeira), 2); for (const a of [34, 48, 62]) risco(x, [[a, 20 + Math.abs(a - 48) * .4], [a, 76 - Math.abs(a - 48) * .4]], '#3a2010', 2); peca(x, oval(48, 48, 12, 12), rad(x, 48, 48, 13, aco), 2.2); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; peca(x, oval(48 + Math.cos(a) * 36, 48 + Math.sin(a) * 36, 2.2, 2.2), '#eef4f8', 1); } luz(x, 30, 27, 9, 4, .4); },
+    escudocasca(x) { peca(x, escudoForma, lin(x, 14, 10, 82, 86, ouro)); x.save(); x.translate(48, 46); x.scale(.82, .82); x.translate(-48, -46); peca(x, escudoForma, rad(x, 48, 42, 44, ['#8ae0b8', '#2a7a64', '#0e3430']), 2); x.restore(); risco(x, [[48, 18], [48, 76]], '#0e3430', 3.4); for (const y of [32, 46, 60]) { risco(x, [[48, y], [30, y - 8]], '#14504a', 2.6); risco(x, [[48, y], [66, y - 8]], '#14504a', 2.6); } luz(x, 32, 28, 6, 12, .45, .5); estrela(x, 68, 26, 5); },
+    cajado(x) { haste(x, 20, 88, 62, 30, madeira); aura(x, 66, 24, 30, '170,255,150', .7); folha(x, 58, 36, 26, -2.9); folha(x, 68, 36, 26, .1); peca(x, oval(67, 23, 14, 17, .65), rad(x, 67, 23, 18, ['#fbffd8', '#a8e860', '#3a8a2a'])); luz(x, 62, 16, 4, 3, .8); },
+    cajadoruna(x) { haste(x, 18, 90, 60, 32, de('madeira', ['#c8a878', '#6e4a30', '#2a180a'])); aura(x, 64, 26, 34, '130,220,255', .75); for (const [w, c] of [[11, LINHA], [6, '#7a5236']]) { x.beginPath(); x.arc(64, 26, 21, .2, 4.6); x.strokeStyle = c; x.lineWidth = w; x.stroke(); } peca(x, poli([[64, 8], [78, 26], [66, 44], [52, 28]]), rad(x, 64, 26, 20, ['#f0fdff', '#62c8f0', '#1c5a9a'])); risco(x, [[65, 16], [64, 36]], '#fff', 2.6); risco(x, [[58, 24], [71, 30]], '#fff', 2.6); peca(x, caixa(32, 58, 16, 9, 3), lin(x, 32, 58, 48, 67, ouro)); },
+    machadinha(x) { haste(x, 22, 88, 62, 24, madeira); peca(x, p => { p.moveTo(52, 16); p.lineTo(76, 6); p.bezierCurveTo(96, 24, 92, 50, 72, 56); p.lineTo(58, 40); p.closePath(); }, lin(x, 54, 10, 88, 50, pedra)); peca(x, poli([[76, 10], [88, 26], [86, 44], [76, 34]]), '#d8e0e4', 0); risco(x, [[50, 28], [68, 36]], couro[0], 5); risco(x, [[52, 36], [64, 22]], couro[1], 5); luz(x, 68, 18, 6, 3, .5); },
+    clava(x) { haste(x, 18, 90, 40, 62, couro); peca(x, p => { p.moveTo(32, 58); p.lineTo(52, 14); p.bezierCurveTo(70, -2, 98, 22, 84, 44); p.lineTo(46, 72); p.closePath(); }, lin(x, 40, 20, 80, 62, madeira)); for (const [a, b, c, d] of [[46, 30, 68, 54], [56, 13, 85, 38]]) { risco(x, [[a, b], [c, d]], LINHA, 10); risco(x, [[a, b], [c, d]], '#98a6b4', 6); risco(x, [[a, b - 1.5], [c - 3, d - 4]], '#eef4f8', 1.8); } for (const [a, b] of [[70, 20], [80, 34], [52, 54]]) peca(x, oval(a, b, 3.4, 3.4), rad(x, a, b, 4, aco), 1.4); },
+    amuleto(x) { colar(x, () => { aura(x, 48, 66, 34, '255,214,110', .75); peca(x, poli([[48, 40], [70, 56], [68, 80], [48, 92], [28, 80], [26, 56]]), lin(x, 26, 42, 70, 90, ouro)); peca(x, oval(48, 67, 15, 18), rad(x, 48, 67, 19, ['#fffbe0', '#ffc44c', '#a85a14']), 2); for (let i = 0; i < 5; i++) { const a = i * 1.257; peca(x, oval(48 + Math.cos(a) * 6, 67 + Math.sin(a) * 6, 5, 3.4, a), '#fff6c8', 0); } luz(x, 40, 57, 4, 6, .7, .5); }); },
+    runaguardiao(x) { aura(x, 48, 48, 48, '120,255,210', .65); peca(x, oval(48, 50, 37, 36), rad(x, 48, 50, 40, de('pedra', ['#a8bcb0', '#50645a', '#16221a']))); for (const [a, b, r] of [[22, 72, 11], [34, 80, 9], [74, 24, 8]]) peca(x, oval(a, b, r, r * .55), rad(x, a, b, r, ['#a8d860', '#4e8a30', '#24501c']), 1.4); for (const [w, c] of [[9, '#1c6a58'], [4.6, '#d0fff0']]) { risco(x, [[48, 26], [48, 74]], c, w); risco(x, [[34, 38], [48, 50], [62, 38]], c, w); risco(x, [[38, 64], [58, 64]], c, w); } luz(x, 30, 30, 9, 4, .4); estrela(x, 82, 66, 6); },
+    mapacampos(x) { peca(x, caixa(16, 18, 64, 62, 4), lin(x, 16, 18, 80, 80, de('couro', ['#fbeec4', '#d8ba80', '#9a7440']))); risco(x, [[58, 20], [64, 40], [56, 56], [62, 78]], '#3a7a9a', 6); risco(x, [[20, 62], [34, 52], [46, 56], [56, 48], [72, 40]], '#8a5a30', 3); for (const [a, b] of [[30, 34], [42, 30], [34, 70]]) peca(x, poli([[a, b - 9], [a + 7, b + 5], [a - 7, b + 5]]), '#5a8a34', 1.2); risco(x, [[68, 30], [78, 40]], '#c0342a', 4); risco(x, [[78, 30], [68, 40]], '#c0342a', 4); for (const y of [12, 80]) { peca(x, caixa(10, y - 2, 76, 14, 7), lin(x, 0, y - 2, 0, y + 12, ['#fff4d0', '#d8b878', '#94703c'])); peca(x, oval(84, y + 5, 4, 7), '#a8824c', 1.4); } },
+  };
+
+  const PRONTOS = {};
+  window.desenhaIcone = k => {
+    if (PRONTOS[k]) return PRONTOS[k];
+    const [a, ax] = novo(S); sorte = 7 + [...k].reduce((n, c) => n + c.charCodeAt(0), 0); (D[k] || D.essencia)(ax);
+    const [b, bx] = novo(N); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high'; bx.drawImage(a, 2, 1, S - 6, S - 6, 1, .5, N - 3, N - 3);
+    const im = bx.getImageData(0, 0, N, N), d = im.data, solido = (i, j) => i >= 0 && j >= 0 && i < N && j < N && d[(j * N + i) * 4 + 3] > 215, borda = [];
+    // luz geral (quente em cima à esquerda, fria embaixo à direita) e poucos tons, com pontilhado
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = (j * N + i) * 4; if (d[p + 3] <= 215) continue;
+      const t = (i + j) / (2 * N - 2), luz = 1.3 - t * .42, pon = (BAYER[(j % 4) * 4 + i % 4] / 16 - .5) * 11, frio = Math.max(0, t - .5) * 26, quente = Math.max(0, .5 - t) * 18;
+      const cinza = (d[p] + d[p + 1] + d[p + 2]) / 3;
+      for (let c = 0; c < 3; c++) { let v = (cinza + (d[p + c] - cinza) * 1.22 - 128) * 1.1 + 128; v = v * luz + (c === 0 ? quente - frio * .5 : c === 2 ? frio - quente * .4 : quente * .5); d[p + c] = Math.round(Math.max(0, Math.min(255, v + pon)) / 17) * 17; } }
+    // contorno de 1 px em volta de tudo que é sólido (brilhos e auras ficam de fora)
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!solido(i, j) && (solido(i - 1, j) || solido(i + 1, j) || solido(i, j - 1) || solido(i, j + 1))) borda.push((j * N + i) * 4);
+    for (const p of borda) { d[p] = 22; d[p + 1] = 10; d[p + 2] = 18; d[p + 3] = 245; }
+    bx.putImageData(im, 0, 0);
+    // sombra do objeto, projetada para baixo e para a direita
+    const [c, cx] = novo(N), [m, mx] = novo(N); mx.drawImage(b, 0, 0); mx.globalCompositeOperation = 'source-in'; mx.fillStyle = '#000'; mx.fillRect(0, 0, N, N);
+    cx.globalAlpha = .5; cx.drawImage(m, 3, 3); cx.globalAlpha = .2; cx.drawImage(m, 4, 4); cx.globalAlpha = 1; cx.drawImage(b, 0, 0);
+    return PRONTOS[k] = c.toDataURL();
+  };
+})();
