@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>A Casa de Kael</title>
+<title>Demo: a casa de Kael</title>
 <meta name="claude:search" content="Demo jogável de um RPG de turno em pixel art com visão 3/4 de cima. O jogador controla um garoto numa casa de dois andares, conversa com dois moradores e recebe os primeiros itens antes de sair para a aventura. Controles touch com direcional virtual e botão de ação, caixa de diálogo com retrato expressivo e painéis verde-petróleo com moldura de cobre.">
-<link href="fontes/fontes.css" rel="stylesheet"><style>#bNav{display:none!important}</style>
+<link href="fontes/fontes.css" rel="stylesheet">
 <style>
 :root{--pan:#1C3434;--pan2:#142626;--cu:#C07A3E;--cu2:#7a4a22;--parch:#EFE3C8;--gold:#F0C060;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -404,6 +404,11 @@ body.kb:not(.battle) #bInv{left:68px}
 @media (prefers-reduced-motion:reduce){#card *{animation:none!important}}
 #card .espera{display:none;margin-top:clamp(4px,2.4vh,20px);font:700 clamp(11px,3vh,15px)/1 Titulo,Georgia,serif;letter-spacing:.2em;text-transform:uppercase;color:#b9c4cc;padding:clamp(8px,2.2vh,14px)}
 #card.carregando .espera{display:block}#card.carregando .go,#card.carregando #tops{display:none!important}
+html:not(.quadro) #bNav{display:none!important}
+#card .dev{white-space:nowrap;max-width:none;font-size:clamp(9px,2.1vh,13px);color:#f0c060}
+#baixa{display:none;width:100%;font:700 clamp(10px,2.5vh,14px)/1.35 Nunito,system-ui,sans-serif;color:#fff3cc;text-shadow:0 1px 3px #000}
+#baixa.on{display:block}
+#baixa i{display:block;height:4px;margin-top:5px;border-radius:2px;background:linear-gradient(#f0c060,#f0c060) 0/calc(var(--f,0)*100%) 100% no-repeat rgba(14,24,34,.8)}
 #sonho{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;pointer-events:none;display:none}
 #sonho.on{display:block}
 #sonho.sai{opacity:0;filter:brightness(3) blur(6px);transition:opacity 1.5s ease-in .1s,filter 1.2s}
@@ -588,8 +593,10 @@ body.battle #bOrd{top:44px}body.battle #bMsg{top:86px}body.battle:not(.kb) #bOrd
     </div>
     <div class="menu">
     <p>Vila de Aurélia, manhã do Festival da Colheita.</p>
+    <p class="dev">Jogo em desenvolvimento constante, com novidades frequentes.</p>
     <div id="tops"></div>
     <div class="espera">Carregando...</div>
+    <div id="baixa" role="status"><span></span><i></i></div>
     <div class="go" id="tgo"><span class="tk">Toque para começar</span><span class="ky">Aperte Espaço para começar</span></div>
     <a id="bNav" class="tk" href="https://claude.ai/artifact/T9EXReP5qweWZq3k83VV1A" target="_blank" rel="noopener">Abrir no navegador do celular</a>
     </div>
@@ -645,7 +652,8 @@ body.battle #bOrd{top:44px}body.battle #bMsg{top:86px}body.battle:not(.kb) #bOrd
 </div>
 <div id="rot">Gire o celular para jogar na horizontal ↻</div>
 <script src="icones.js"></script>
-<script src="app.js"></script><script src="game.js"></script>
+<script src="atualiza.js"></script>
+<script src="game.js"></script>
 <script src="som.js"></script>
 </body>
 </html>

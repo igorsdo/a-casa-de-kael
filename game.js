@@ -39,7 +39,7 @@ async function load(src) {
   return CORTES[src] ||= corta(src, ...ind[src]);
 }
 async function corta(src, n, x, y, w, h) {
-  const folha = await (FOLHAS[n] ||= imagem(`folhas/${n}.webp`).then(i => i && createImageBitmap(i)));
+  const folha = await (FOLHAS[n] ||= (window.baixaFolha ? baixaFolha(`folhas/${n}.webp`).then(b => createImageBitmap(b)).catch(() => imagem(`folhas/${n}.webp`)) : imagem(`folhas/${n}.webp`)).then(i => i && createImageBitmap(i)));
   if (!folha) { delete FOLHAS[n]; delete CORTES[src]; return imagem(src); } // sem rede: a próxima tentativa baixa de novo
   const [c, g] = mk(w, h); g.drawImage(folha, x, y, w, h, 0, 0, w, h);
   if (!--FALTAM[n]) folha.close(); // folha toda recortada: libera a memória
