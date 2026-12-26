@@ -445,20 +445,66 @@ function cintilar(x, n, a, b, w, h, semente) { // pontos de sol (ou de lua) que 
 }
 // Casas desenhadas: medidas tiradas da folha (arte/casas.jpg), na mesma ordem de HOUSES. box = contorno, porta = centro da porta
 const CASA_ARTE = [
-  { n: 'ferreiro', w: 190, h: 232, box: [40, 86, 570, 848], porta: 306, win: [[165, 483, 63, 60], [382, 483, 63, 60], [145, 690, 45, 55], [422, 690, 45, 55]], chim: [[140, 100]] },
-  { n: 'loja', w: 184, h: 214, box: [605, 262, 1070, 848], porta: 837, win: [[706, 525, 42, 58], [928, 525, 42, 58], [815, 390, 45, 50], [668, 692, 115, 85], [893, 692, 115, 85]], chim: [] },
-  { n: 'cabana', w: 156, h: 160, box: [1098, 415, 1497, 843], porta: 1297, win: [[1370, 700, 50, 60]], chim: [] },
-  { n: 'taverna', w: 244, h: 238, box: [1515, 213, 2185, 850], porta: 1850, win: [[1618, 515, 55, 62], [1790, 518, 118, 65], [2030, 515, 55, 62], [1615, 683, 75, 68], [2005, 683, 80, 68], [1630, 380, 36, 40], [2030, 378, 38, 42]], chim: [[2068, 190]], letreiro: 632 },
-  { n: 'rosada', w: 118, h: 196, box: [115, 930, 438, 1562], porta: 275, win: [[260, 1110, 32, 40], [252, 1225, 48, 75], [347, 1418, 30, 52]], chim: [[362, 970]] },
-  { n: 'pedra', w: 182, h: 172, box: [580, 1088, 1078, 1562], porta: 828, win: [[672, 1402, 52, 72], [942, 1402, 52, 72]], chim: [[985, 1092]] },
-  { n: 'flores', w: 172, h: 168, box: [1145, 1118, 1628, 1562], porta: 1386, win: [[1222, 1410, 52, 62], [1500, 1410, 52, 62]], chim: [[1510, 1122]] },
+  { n: 'ferreiro', w: 190, h: 232, box: [40, 86, 570, 848], porta: 306, chim: [[140, 100]] },
+  { n: 'loja', w: 184, h: 214, box: [605, 262, 1070, 848], porta: 837, chim: [] },
+  { n: 'cabana', w: 156, h: 160, box: [1098, 415, 1497, 843], porta: 1297, chim: [] },
+  { n: 'taverna', w: 244, h: 238, box: [1515, 213, 2185, 850], porta: 1850, chim: [[2068, 190]], letreiro: 632 },
+  { n: 'rosada', w: 118, h: 196, box: [115, 930, 438, 1562], porta: 275, chim: [[362, 970]] },
+  { n: 'pedra', w: 182, h: 172, box: [580, 1088, 1078, 1562], porta: 828, chim: [[985, 1092]] },
+  { n: 'flores', w: 172, h: 168, box: [1145, 1118, 1628, 1562], porta: 1386, chim: [[1510, 1122]] },
 ];
 const CASA_LADO = 10;
+// Vidros de cada casa, em pixels do desenho cen_casa_*.png (4 por ponto do jogo): x, y, largura, altura, tipo.
+// v = vidro escuro, g = grade, s = vitrine, a = vidro já desenhado aceso, l = lampião de parede. Janela de madeira não entra: fica fechada à noite.
+const CASA_LUZ = {
+  ferreiro: [[222, 485, 85, 69, 'g'], [533, 485, 85, 69, 'g'], [190, 736, 66, 66, 'g'], [587, 736, 66, 66, 'g']],
+  loja: [[372, 188, 72, 72, 'v'], [200, 385, 66, 82, 'v'], [553, 385, 66, 82, 'v'], [158, 628, 155, 121, 's'], [503, 628, 153, 121, 's']],
+  cabana: [],
+  taverna: [[210, 276, 46, 50, 'v'], [798, 276, 46, 50, 'v'], [196, 462, 70, 98, 'a'], [440, 466, 175, 102, 'a'], [791, 462, 72, 98, 'a'], [186, 706, 112, 96, 'a'], [755, 706, 118, 96, 'a'], [655, 712, 32, 40, 'l']],
+  rosada: [[250, 220, 50, 54, 'v'], [240, 363, 72, 96, 'v'], [378, 604, 46, 66, 'v'], [140, 606, 30, 42, 'l']],
+  pedra: [[172, 454, 78, 108, 'v'], [567, 454, 79, 108, 'v']],
+  flores: [[148, 440, 77, 96, 'v'], [544, 440, 78, 96, 'v']],
+};
+// O que fecha à noite, recortado do próprio desenho: [casa de onde vem, x, y, l, a, espelhado, destino x, y, l, a]
+const CASA_FECHA = { loja: ['cabana', 302, 409, 99, 198, 0, 356, 626, 101, 190], cabana: ['cabana', 434, 412, 140, 112, 1, 130, 412, 140, 112] };
+const VIDROS = {};
+function pedacoDaCasa(n, a, b, w, h) { const im = CEN['casa_' + n], [c, x] = mk(w, h); x.drawImage(im, a / 4, b / 4, w / 4, h / 4, 0, 0, w, h); return [c, x]; }
+function vidrosDaCasa(n) { // pinta uma vez só o vidro, sem tocar na madeira: o caixilho fica escuro contra a luz, como numa janela de verdade
+  if (VIDROS[n]) return VIDROS[n];
+  return VIDROS[n] = CASA_LUZ[n].map(([a, b, w, h, tipo]) => {
+    const [c, x] = pedacoDaCasa(n, a, b, w, h), d = x.getImageData(0, 0, w, h), q = d.data;
+    for (let i = 0, k = 0; i < q.length; i += 4, k++) {
+      const X = (k % w + .5) / w * 2 - 1, Y = ((k / w | 0) + .5) / h * 2 - 1, r = q[i], v = q[i + 1], z = q[i + 2], l = (r + v + z) / 3, f = Math.exp(-(X * X * .7 + (Y - .15) * (Y - .15) * 1.1)); // a chama fica no meio do cômodo, um pouco abaixo
+      if (tipo === 's') { q[i] = Math.min(255, r * 1.35 + 60 + 50 * f); q[i + 1] = Math.min(255, v * 1.2 + 32 + 44 * f); q[i + 2] = Math.min(255, z * .85 + 6 + 20 * f); continue; }
+      const vidro = tipo === 'v' ? r - z < 9 && l > 30 && l < 110 : tipo === 'g' ? l < 62 : r > 165 && r - z > 40 && v > 95;
+      if (!vidro) { q[i + 3] = 0; continue; }
+      if (tipo === 'a' || tipo === 'l') continue;
+      const m = clamp((l - 60) / 90, -.2, .3); q[i] = 232 + 23 * f; q[i + 1] = 138 + 88 * f + 50 * m; q[i + 2] = 52 + 78 * f + 60 * m;
+    }
+    x.putImageData(d, 0, 0); return { c, x: a / 4, y: b / 4, w: w / 4, h: h / 4 };
+  });
+}
+function forcaDaNoite() { return Math.max(DN.d, .35 * clamp((hourF() - 17.2) / 1.2, 0, 1) * (1 - CLARO)); }
+function velaDaCasa(i, tav) { // acende ao entardecer, cada casa no seu minuto; de madrugada fica só uma vela
+  const h = hourF(), hs = (i * 37 % 10) / 10, on = 17.2 + hs * .9, tarde = tav ? 2.5 : 22.6 + hs * 1.2, off = 5.8 + hs * .8, baixa = tav ? .7 : .62;
+  if (h >= 12) return clamp((h - on) / .2, 0, 1) * (tav ? 1 : 1 - (1 - baixa) * clamp((h - tarde) / .3, 0, 1));
+  return (tav ? 1 - (1 - baixa) * clamp((h - tarde) / .3, 0, 1) : baixa) * clamp((off - h) / .3, 0, 1);
+}
+function noiteDaCasa(x, o) { // por cima do desenho da casa: porta e folhas fechadas, vidros acesos
+  const n = o.arte.slice(5), x0 = Math.round(o.a + o.w / 2 - CEN[o.arte].width / 2), y0 = Math.round(o.b + o.wh + 3 - CEN[o.arte].height), F = CASA_FECHA[n], V = vidrosDaCasa(n), al = x.globalAlpha;
+  if (F && !o.folha) { const [de, a, b, w, h, esp, X, Y, w2, h2] = F, [c] = pedacoDaCasa(de, a, b, w, h), [t, tx] = mk(w2, h2); tx.imageSmoothingEnabled = true; if (esp) { tx.translate(w2, 0); tx.scale(-1, 1); } tx.drawImage(c, 0, 0, w2, h2); o.folha = { c: t, x: X / 4, y: Y / 4, w: w2 / 4, h: h2 / 4 }; }
+  if (CASTING) return;
+  const h = hourF(), fechada = h >= 12 ? clamp((h - 18.6) / .15, 0, 1) : clamp((6 - h) / .15, 0, 1), luz = velaDaCasa(o.i, o.tavern) * clamp(forcaDaNoite() * 2.2, 0, 1);
+  x.save(); x.imageSmoothingEnabled = true;
+  if (F && fechada) { x.globalAlpha = al * fechada; x.drawImage(o.folha.c, x0 + o.folha.x, y0 + o.folha.y, o.folha.w, o.folha.h); }
+  if (luz > .01) { x.globalAlpha = al * luz; for (const q of V) x.drawImage(q.c, x0 + q.x, y0 + q.y, q.w, q.h); }
+  x.restore();
+}
 function assentaCasa(o, A) { // a porta e o chão ficam onde estavam; largura, janelas e chaminés seguem o desenho
   const [bx, by, bx1, by1] = A.box, chao = o.b + o.wh, portaX = o.a + o.door + o.dw / 2;
   const a = portaX - (A.porta - bx) / (bx1 - bx) * A.w, X = px_ => (px_ - bx) / (bx1 - bx) * A.w, Y = py => chao - A.h + (py - by) / (by1 - by) * A.h;
   o.a = Math.round(a); o.w = A.w; o.door = Math.round(portaX - o.dw / 2 - o.a); o.rh = A.h - o.wh; o.arte = 'casa_' + A.n; o.sign = null;
-  o.win = A.win.map(([x, y, w, h]) => [Math.round(X(x)), Math.round(Y(y) - o.b), Math.round(w / (bx1 - bx) * A.w), Math.round(h / (by1 - by) * A.h), 1]);
+  o.win = [];
   o.chim = A.chim.map(([x]) => Math.round(X(x))); o.chimY = A.chim.map(([, y]) => Math.round(Y(y)));
   if (A.letreiro) o.letreiroY = Math.round(Y(A.letreiro));
 }
@@ -2405,7 +2451,7 @@ function buildVila() {
   const props = [];
   for (const o of HOUSES) {
     const gy = o.b + o.wh, oo = o;
-    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); if (oo.tavern) tavernBoard(x2, oo); } });
+    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); noiteDaCasa(x2, oo); if (oo.tavern) tavernBoard(x2, oo); } });
   }
   props.push({ y: FY + 19, b: [FX - 50, FY - 76, 104, 106], d: () => {}, a: x2 => fonteArte(x2) });
   for (const t of STALLS) props.push({ y: t.b + 21, b: [t.a - 16, t.b - 70, t.w + 36, 96], d: () => {}, a: x2 => bancaArte(x2, t) });
@@ -2471,8 +2517,9 @@ function buildVila() {
   // luzes da noite: postes e janelas
   const NL = [];
   for (const [lx2, ly2] of [...LAMPS, ...STREETLAMPS]) NL.push({ x: lx2, y: ly2 - 45, r: 56, c: '255,186,100', a: .6, lamp: 1 });
-  HOUSES.forEach((o, hi) => o.win.forEach((q, wi) => { const w = q[2] || 14, h = q[3] || 12; NL.push({ x: o.a + q[0] + w / 2, y: o.b + q[1] + h / 2 + 6, r: 30, c: '255,168,80', a: o.tavern ? .62 : .42, win: [o.a + q[0], o.b + q[1], w, h], tavern: o.tavern, idx: hi * 5 + wi }); }));
-  NL.push({ x: 1422, y: 296, r: 44, c: '255,170,90', a: .5, tavern: 1, door: 1 });
+  HOUSES.forEach((o, i) => { o.i = i; const im = CEN[o.arte], x0 = Math.round(o.a + o.w / 2 - im.width / 2), y0 = Math.round(o.b + o.wh + 3 - im.height), gy = o.b + o.wh;
+    for (const [a, b, w4, h4, tipo] of CASA_LUZ[o.arte.slice(5)]) { const w = w4 / 4, h = h4 / 4, X = x0 + a / 4, Y = y0 + b / 4, parede = tipo === 'l';
+      NL.push({ x: X + w / 2, y: Y + h / 2, r: parede ? 26 : 12 + Math.max(w, h) * .8, c: parede ? '255,186,100' : '255,172,88', a: parede ? .4 : .34, win: [X, Y, w, h], casa: i, tavern: o.tavern, chao: gy - Y - h < 40 ? gy + 9 : 0 }); } }); // só janela térrea clareia o chão
   buildRoute(x, props, r); emAlta(bg, VW, VH, 2);
   rooms.vila = {
     nome: 'Praça do Festival', titulo: 'Vila de Aurélia', outdoor: 1, bg, props, w: VW, h: VH, sun: sl, nl: NL,
@@ -2490,7 +2537,7 @@ function buildVila() {
       { r: [879, 238, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: isNight() ? 'A padaria tá fechada. Amanhã cedo a dona Rosa acende o forno.' : 'Cheiro de pão de mel... A dona Rosa levou as tortas pra barraca da praça.' }] },
       { r: [1099, 248, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: 'A cabana do seu Tobias. Dá pra ouvir ele roncando lá de fora.' }] },
       { r: [1406, 284, 32, 10], t: 'Examinar', say: () => isNight() ? [{ s: 'nar', t: 'Lá dentro da Eden Beer alguém toca alaúde, e um coro desafinado canta a canção da colheita.' }, { s: 'kael', e: 'piscando', t: 'O pai disse que eu só entro aqui depois dos quinze. Falta pouco... cinco anos.' }] : [{ s: 'nar', t: 'A Eden Beer. A placa diz: "Abrimos ao entardecer. Cidra, cerveja e boas histórias."' }] },
-      { r: [1644, 258, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: isNight() ? 'Luz apagada. Melhor não bater agora.' : 'A casa da dona Tereza, a tecelã. Ela deve estar na praça.' }] },
+      { r: [1644, 258, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: isNight() ? 'Tem uma vela acesa lá dentro. Melhor não bater agora.' : 'A casa da dona Tereza, a tecelã. Ela deve estar na praça.' }] },
       { r: [1344, 664, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: 'A casa do seu Joaquim, o lavrador. Tem cheiro de terra molhada e pão.' }] },
       { r: [1614, 660, 32, 10], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: 'A cabana da Marta, a pastora. As ovelhas dormem no curral atrás.' }] },
       { r: [814, 404, 46, 22], t: 'Examinar', say: () => [{ s: 'kael', e: 'neutro', t: 'Abóboras gigantes pro concurso. A do Bram ficou em segundo lugar no ano passado.' }, { s: 'kael', e: 'alegre', t: 'Ele ainda não superou.' }] },
@@ -2733,7 +2780,7 @@ function nightTint(k = 1) { const d = DN.d * k; return `rgb(${Math.round(255 - 1
 let LUZ = 0, NOITE = null; const ESPOROS = [];
 const grupo = () => [P, ...(room.outdoor ? FOL : [])];
 function lampiao(L) { // clarão de uma luz da rua no chão, traçado uma vez: casas, barracas, bancos e troncos fazem sombra
-  if (L.traco) return L.traco; const R0 = L.lamp ? 112 : L.r * 1.7, e = .5, w = Math.ceil(R0 * 2 * e), h = Math.ceil(w * .7), Y0 = L.y + (L.lamp ? 46 : L.win ? 30 : 8), [c, x] = mk(w, h), d = x.createImageData(w, h), cor = L.c.split(','), perto = [], simples = nivelLuz() < 1;
+  if (L.traco) return L.traco; const R0 = L.lamp ? 112 : L.win ? 30 + L.r * 1.3 : L.r * 1.7, e = .5, w = Math.ceil(R0 * 2 * e), h = Math.ceil(w * .7), Y0 = L.y + (L.lamp ? 46 : L.win ? L.chao - L.y : 8), [c, x] = mk(w, h), d = x.createImageData(w, h), cor = L.c.split(','), perto = [], simples = nivelLuz() < 1;
   if (!simples) { for (const r of room.solid) if (r[0] < L.x + R0 && r[0] + r[2] > L.x - R0 && r[1] < Y0 + R0 && r[1] + r[3] > Y0 - R0) perto.push(r); for (const t of TREES) if (room === rooms.vila && Math.abs(t.x - L.x) < R0 && Math.abs(t.y - Y0) < R0 && Math.abs(t.x - L.x) > 6) perto.push([t.x - 4, t.y - 5, 8, 5]); }
   for (let j = 0, i = 0; j < h; j++) for (let q = 0; q < w; q++, i += 4) {
     const dx = (q + .5) / e - R0, dy = ((j + .5) / h * 2 - 1) * R0 * .7, n = Math.hypot(dx, dy / .7) / R0; if (n >= 1) continue;
@@ -2743,7 +2790,7 @@ function lampiao(L) { // clarão de uma luz da rua no chão, traçado uma vez: c
 }
 function acesa(L, h) { // quanto a luz está acesa a esta hora
   if (L.lamp) return lampOn(L);
-  if (L.win || L.door) return +(L.tavern ? (h > 16 || h < 2.5) : ((h >= 17 && h < 22.5) || (h >= 5 && h < 7) || (L.idx % 4 === 0 && (h >= 22.5 || h < 1))));
+  if (L.win) return velaDaCasa(L.casa, L.tavern);
   return 1;
 }
 function escurece(x, k, ox, oy, w, h) { // multiplica a noite sobre a cena, com a claridade de cada luz e em volta de cada um
@@ -2751,8 +2798,9 @@ function escurece(x, k, ox, oy, w, h) { // multiplica a noite sobre a cena, com 
   const [c, n] = NOITE; n.setTransform(e, 0, 0, e, 0, 0); n.globalCompositeOperation = 'source-over'; n.fillStyle = nightTint(k); n.fillRect(0, 0, w + 4, h + 4); n.globalCompositeOperation = 'lighter'; n.imageSmoothingEnabled = true;
   const gr = grupo(), raio = 50 + 46 * LUZ + Math.sin(t0 * 1.7) * 2 * LUZ, H0 = hourF();
   for (const L of room.nl || []) { if (L.x < ox - 130 || L.x > ox + w + 130 || L.y < oy - 130 || L.y > oy + h + 130) continue; const on = acesa(L, H0); if (!on) continue;
+    if (L.win) { const [a, b, w2, h2] = L.win; n.fillStyle = `rgba(255,236,205,${.95 * on * DN.d})`; n.fillRect(a - ox, b - oy, w2, h2); glow(n, L.x - ox, L.y - oy, L.r * 1.5, L.c, .55 * on * DN.d); if (!L.chao) continue; }
     const t = lampiao(L), f = 1 + Math.sin(t0 * 7 + L.x) * .03 + Math.sin(t0 * 17 + L.y) * .02; n.globalAlpha = Math.min(1, (L.lamp ? .95 : L.a * 1.1) * on * DN.d * f); n.drawImage(t.c, L.x - ox - t.R, t.Y - oy - t.R * .7, t.R * 2, t.R * 1.4); n.globalAlpha = 1;
-    glow(n, L.x - ox, L.y - oy, L.lamp ? 46 : L.r * 1.1, L.c, .7 * on * DN.d); }
+    if (!L.win) glow(n, L.x - ox, L.y - oy, L.lamp ? 46 : L.r * 1.1, L.c, .7 * on * DN.d); }
   if (P.room === 'vila') { for (const a of AG) if (!a.hidden && (a.lantern || a.orb)) glow(n, a.x - ox + (a.lantern ? a.flip ? -9 : 7 : 0), a.y - oy - 8, 62, a.lantern ? '255,196,120' : a.orbC, .7 * DN.d); glow(n, FX - ox, FY - oy, 90, '110,180,235', .3 * DN.d); }
   gr.forEach((o, i) => glow(n, o.x - ox, o.y - 12 - oy, raio * (i ? .8 : 1), LUZ > .5 ? '196,210,130' : '150,150,150', (.42 + .4 * LUZ) * DN.d * (i ? .55 : 1)));
   x.save(); x.imageSmoothingEnabled = true; x.globalCompositeOperation = 'multiply'; x.drawImage(c, 0, 0, lw / e, lh / e); x.restore();
@@ -2783,20 +2831,19 @@ function nightVila() { // escurece o mundo e acende postes, janelas e vaga-lumes
   const d = DN.d, du = DN.dusk, cx = cam.x, cy = cam.y;
   const h = hourF();
   if (d < .01 && !(h > 17 && h < 20)) return;
-  const dd = Math.max(d, .35 * clamp((h - 17.2) / 1.2, 0, 1));
+  const dd = forcaDaNoite();
   g.save(); if (d > .01) escurece(g, 1, cx, cy, W, H);
   g.globalCompositeOperation = 'lighter';
   for (const L of room.nl || []) { // o chão recebe a luz de postes, janelas e portas
     if (L.x < cx - 90 || L.x > cx + W + 90 || L.y < cy - 90 || L.y > cy + H + 40) continue;
-    const on = L.lamp ? lampOn(L) : (h >= 17 || h < 1) ? 1 : 0; if (!on) continue;
-    g.save(); g.translate(L.x - cx, L.y - cy + (L.lamp ? 46 : 26)); g.scale(1, .46); glow(g, 0, 0, L.lamp ? 62 : 38, '255,166,72', (L.lamp ? .13 : .1) * dd * on); g.restore();
+    const on = L.win ? L.chao && acesa(L, h) : L.lamp ? lampOn(L) : (h >= 17 || h < 1) ? 1 : 0; if (!on) continue;
+    g.save(); g.translate(L.x - cx, (L.chao || L.y + (L.lamp ? 46 : 26)) - cy); g.scale(1, .46); glow(g, 0, 0, L.lamp ? 62 : 38, '255,166,72', (L.lamp ? .13 : .1) * dd * on); g.restore();
   }
   for (const L of room.nl || []) {
     if (L.x < cx - 80 || L.x > cx + W + 80 || L.y < cy - 80 || L.y > cy + H + 80) continue;
     const on = acesa(L, h);
     if (!on) continue;
     const f = (1 + Math.sin(t0 * 7 + L.x) * .04 + Math.sin(t0 * 17 + L.y) * .03) * on;
-    if (L.win) { g.fillStyle = `rgba(255,${L.tavern ? 190 : 170},90,${.75 * d})`; g.fillRect(L.win[0] - cx, L.win[1] - cy, L.win[2], L.win[3]); }
     glow(g, L.x - cx, L.y - cy, L.r * f, L.c, L.a * .5 * dd * f);
     if (L.lamp) { glow(g, L.x - cx, L.y - cy, 17, '255,205,130', .4 * dd * on); glow(g, L.x - cx, L.y - cy, 7, '255,240,200', .85 * on); for (let m = 0; m < 3; m++) { const an = t0 * (2 + m) + m * 2 + L.x; g.fillStyle = `rgba(255,240,200,${.6 * dd})`; g.fillRect(L.x - cx + Math.cos(an) * (5 + m * 2), L.y - cy + Math.sin(an * 1.3) * 4, 1, 1); } }
   }

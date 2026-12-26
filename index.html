@@ -250,7 +250,6 @@ body.paused #tc .btn,body.paused #bRun,body.paused #stick{opacity:.25;pointer-ev
 body.battle:not(.kb) #bEn{padding:5px 10px;min-width:170px}
 body.battle:not(.kb) #bEn .en{font-size:12px;margin-bottom:4px}body.battle:not(.kb) #bEn .en .bar{width:160px;height:5px}body.battle:not(.kb) #bEn small{font-size:9px}
 body.battle:not(.kb) #bOrd{top:34px;padding:4px 8px}body.battle:not(.kb) #bOrd img{width:28px;height:28px}body.battle:not(.kb) #bOrd small{font-size:9px}
-body.battle:not(.kb) #bMsg{top:74px;font-size:12px;padding:4px 12px}
 body.battle:not(.kb) #bAct{width:318px;padding:7px 8px;bottom:6px}
 body.battle:not(.kb) #bAct .top img{width:40px;height:40px}
 body.battle:not(.kb) #bAct small{font-size:9px}body.battle:not(.kb) #bAct b{font-size:15px}body.battle:not(.kb) #bAct span{font-size:9.5px}
@@ -288,7 +287,6 @@ body.battle:not(.kb) #bEn .en .bar{width:130px;height:4px}
 body.battle:not(.kb) #bOrd{top:32px;padding:3px 5px}
 body.battle:not(.kb) #bOrd img{width:22px;height:22px}
 body.battle:not(.kb) #bOrd small{display:none}
-body.battle:not(.kb) #bMsg{top:auto;bottom:74px}
 body.battle:not(.kb) #bAct:has(#bMenu:empty){display:none}
 body.battle:not(.kb) #bAct,body.battle:not(.kb) #bAct.lista{width:min(470px,calc(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:4px 6px;bottom:4px}
 body.battle:not(.kb) #bAct .top img{width:22px;height:22px}
@@ -569,7 +567,12 @@ body.battle:not(.kb) #bA,body.battle:not(.kb) #bB{display:none!important}
 #goD .abre{display:block;text-align:center;padding:7px;margin-top:6px;border:1px solid var(--gold);border-radius:3px;background:rgba(240,192,96,.18);color:var(--gold);font-size:11px}
 #equip #invAbas button{white-space:nowrap}
 #eqTabs button.sug{padding:3px 12px;white-space:nowrap;flex:none;justify-content:center}
-body.battle #bOrd{top:44px}body.battle #bMsg{top:86px}body.battle:not(.kb) #bOrd{top:52px}body.battle:not(.kb) #bMsg{top:96px}
+body.battle #bOrd{top:44px}body.battle:not(.kb) #bOrd{top:52px}
+/* aviso da luta: plaquinha da altura do texto, logo abaixo da ordem dos turnos */
+body.battle #bMsg{top:78px;bottom:auto;box-sizing:border-box;width:max-content;max-width:min(330px,46%);padding:5px 14px 6px;white-space:normal;text-align:center;line-height:1.2;text-wrap:balance;background:none;border:1px solid transparent;border-image:url(ui/painel.png) 30 fill / 6px / 0 stretch;filter:drop-shadow(0 3px 3px rgba(0,0,0,.4))}body.battle:not(.kb) #bMsg{top:84px}
+/* no toque o aviso é uma legenda embaixo, longe de heróis e inimigos: em cima da faixa de comandos ou, quando ela some, no lugar dela. Com a lista de golpes aberta não sobra espaço e ele sobe */
+body.battle:not(.kb) #bhud:not(:has(#bAct.lista)) #bMsg{top:auto;bottom:80px;max-width:min(420px,70%);font-size:calc(12px * var(--ft,1))}
+body.battle:not(.kb) #bhud:has(#bMenu:empty) #bMsg{bottom:14px;padding:7px 18px 8px}
 /* ---------- configurações e novidades (config.js) ---------- */
 #conf,#novid{position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;box-sizing:border-box;padding:10px 14px 11px;width:min(500px,96%);height:min(318px,calc(100vh / var(--k,1) - 10px));height:min(318px,calc(100dvh / var(--k,1) - 10px))}#conf.on,#novid.on{display:flex;pointer-events:auto}
 #conf button,#novid button{all:unset;cursor:pointer;box-sizing:border-box}

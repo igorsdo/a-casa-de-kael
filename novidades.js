@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-26e',
+    pt: ['Noite na vila', 'As janelas acesas agora brilham só no vidro, com a luz se espalhando de leve pela parede e pelo chão.', 'À noite, portas e janelas de madeira ficam fechadas. Quem tem vidro deixa uma luz acesa até o amanhecer.', 'Na batalha, o aviso dos golpes virou uma plaquinha embaixo da tela e não cobre mais heróis e inimigos.'],
+    en: ['Night in the village', 'Lit windows now glow only through the glass, with light spilling softly onto the wall and the ground.', 'At night, doors and wooden shutters stay closed. Glass windows keep a light on until dawn.', 'In battle, the move announcement is now a small plate at the bottom of the screen and no longer covers heroes and enemies.'],
+    es: ['Noche en la aldea', 'Las ventanas encendidas ahora brillan solo en el vidrio, con la luz extendiéndose suavemente por la pared y el suelo.', 'De noche, las puertas y las ventanas de madera quedan cerradas. Las de vidrio dejan una luz encendida hasta el amanecer.', 'En la batalla, el aviso de los golpes ahora es una placa pequeña en la parte inferior de la pantalla y ya no tapa a héroes ni enemigos.'] },
   { d: '2026-12-26d',
     pt: ['Casa do Kael reformada', 'As vigas, os postes e a moldura das paredes agora têm a mesma arte desenhada do resto da casa, nos dois andares.'],
     en: ["Kael's house renovated", 'The beams, posts and wall frames now have the same hand-drawn art as the rest of the house, on both floors.'],
