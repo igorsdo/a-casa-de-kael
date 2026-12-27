@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27g',
+    pt: ['Equipamento igual ao do inventário', 'A arma e o escudo que Kael, Lira e Bram carregam agora são iguais aos do inventário, no mapa e na batalha.', 'O visual muda quando você troca de item, e não mais quando sobe de nível.'],
+    en: ['Gear that matches the inventory', 'The weapon and shield that Kael, Lira and Bram carry now look the same as in the inventory, on the map and in battle.', 'Their look changes when you switch items, no longer when you level up.'],
+    es: ['Equipo igual al del inventario', 'El arma y el escudo que llevan Kael, Lira y Bram ahora son iguales a los del inventario, en el mapa y en la batalla.', 'El aspecto cambia al cambiar de objeto, y ya no al subir de nivel.'] },
   { d: '2026-12-27f',
     pt: ['Missões e segredos da vila', 'Oito missões secundárias novas dos moradores, com boa experiência. Quem tem um pedido aparece com um sinal sobre a cabeça.', 'Algumas pedem buscas em várias regiões e dão equipamentos únicos.', 'Quatro quebra-cabeças estão escondidos em Aurélia. As pistas também.', 'O Diário mostra as missões em andamento.'],
     en: ['Quests and village secrets', 'Eight new side quests from the villagers, with good experience. Anyone with a request has a mark above their head.', 'Some send you searching across several regions and give unique equipment.', 'Four puzzles are hidden in Aurélia. So are the clues.', 'The Journal shows quests in progress.'],

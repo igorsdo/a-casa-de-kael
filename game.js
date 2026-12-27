@@ -4170,7 +4170,7 @@ function drawGear(x, id, X, Y, dir, flip, layer, opt = {}) {
       if (ax !== undefined) {
         const tx = X + (lado ? ax * s : ax) + W0, bX = X + (lado ? bx * s : bx) + W0, ty = Y + ay, bY = Y + by;
         if (id === 'kael') blade(x, tx, ty, bX, bY);
-        else if (id === 'lira') { const c = e.arma === 'cajadoruna' ? e.arma : 'cajado'; peca(x, c, bX, bY, tx, ty, 1, 40, 6.2, naFrente || lado && s > 0); glowW(x, tx, ty + 3, 6, c === 'cajadoruna' ? '120,230,255' : '170,255,140', .22 + .1 * Math.sin(t0 * 3)); }
+        else if (id === 'lira') { peca(x, e.arma, bX, bY, tx, ty, naFrente || lado && s > 0); glowW(x, tx, ty + 3, 6, e.arma === 'cajadoruna' ? '120,230,255' : '170,255,140', .22 + .1 * Math.sin(t0 * 3)); }
         else axe(x, tx, ty, bX, bY, lado ? -s : naFrente ? -1 : 1);
       }
     }
@@ -4192,35 +4192,25 @@ function drawGear(x, id, X, Y, dir, flip, layer, opt = {}) {
   }
   // acessórios (colares, anéis, pingentes) não aparecem no sprite: são pequenos demais; só roupas e armas aparecem
 }
-// Armas e escudos são imagens com o mesmo acabamento dos personagens (sprites_hd/eq_*.png, feitas por ferramentas/equip.py).
+// Armas e escudos são imagens com o mesmo acabamento dos personagens.
 const PECA = {};
-function peca(x, nome, bx, by, tx, ty, topo, base, meio, espelha) { // em pé entre a ponta de baixo (b) e a de cima (t)
-  let im = PECA[nome]; const [fam, dono] = FAMILIA[nome] || []; let n = -1;
-  if (fam) { n = nivelArma(nome, dono); im = PECA[fam + n]; if (im) { topo = 0; base = im.height; meio = CABO[fam][n]; } } else if (nome === 'clava' && im) { topo = 0; base = im.height; meio = im.width / 2; }
-  if (!im) return; const L = Math.hypot(tx - bx, ty - by), ey = L / (base - topo), ex = clamp(ey, .7, 1);
-  x.save(); x.translate(bx, by); x.rotate(Math.atan2(tx - bx, by - ty)); if (espelha) x.scale(-1, 1); x.drawImage(im, -meio * ex, -base * ey, im.width * ex, im.height * ey); if (n > 1) efeitoArma(x, fam, n, L); x.restore();
+function peca(x, nome, bx, by, tx, ty, espelha) { // em pé entre a ponta de baixo (b) e a de cima (t)
+  const im = PECA[nome]; if (!im) return; const ey = Math.hypot(tx - bx, ty - by) / im.height, ex = clamp(ey, .7, 1);
+  x.save(); x.translate(bx, by); x.rotate(Math.atan2(tx - bx, by - ty)); if (espelha) x.scale(-1, 1); x.drawImage(im, -ARMAS[nome][1] * ex, -im.height * ey, im.width * ex, im.height * ey); x.restore();
 }
-// Armas do Gemini (sprites_arte/arma_*): 5 aparências por família, pelo nível de quem usa (1, 5, 10, 15 e 20). A versão
-// refinada começa pelo menos na segunda. A clava tem um desenho só (arma_clava). Nos golpes e poses a arma entra pela tabela MAO.
-const CABO = { espada: [3.7, 4.2, 4, 4.2, 5.6], cajado: [6, 7.3, 5.7, 8.5, 11.8], machado: [3.6, 4.9, 9.1, 9.6, 10.2] }; // onde fica o cabo em cada imagem
-const FAMILIA = { espada: ['espada', 'kael'], espadaref: ['espada', 'kael'], cajado: ['cajado', 'lira'], cajadoruna: ['cajado', 'lira'], machadinha: ['machado', 'bram'] };
-function nivelArma(nome, dono) { const nv = dono === 'kael' ? HERO.nv : (PARTY.find(u => u.id === dono) || HERO).nv; return Math.max(nome === 'espadaref' || nome === 'cajadoruna' ? 1 : 0, Math.min(4, Math.floor(nv / 5))); }
-const COR_EFEITO = { espada: ['', '', '150,200,255', '110,200,255', '255,220,130'], cajado: ['', '', '140,255,170', '255,180,215', '190,255,130'], machado: ['', '', '200,210,230', '255,120,40', '255,150,40'] };
-function efeitoArma(x, fam, n, L) { // brilho que pulsa na ponta e, nos dois últimos níveis, partículas que sobem
-  const cor = COR_EFEITO[fam][n]; x.save(); x.globalCompositeOperation = 'lighter'; glow(x, 0, -L * .72, 4 + n, cor, .12 + .07 * n + .08 * Math.sin(t0 * 4));
-  if (n > 2) for (let i = 0; i < n * 2; i++) { const q = (t0 * .8 + i / (n * 2)) % 1; glow(x, Math.sin(i * 12.9 + t0 * 2) * 5, -L * (.3 + .6 * ((i * .37) % 1)) - q * 9, 1.6, cor, .9 * (1 - q)); }
-  x.restore();
-}
-// Escudos do Gemini (sprites_arte/escudo*): frente, 3/4 (q) e perfil (l), com 5 aparências pelo nível do Kael.
-// A versão de casca começa pelo menos na segunda.
-function escudoArte(item, vista) { const n = Math.max(item === 'escudocasca' ? 1 : 0, Math.min(4, Math.floor(HERO.nv / 5))); return [PECA['escudo' + vista + n], n]; }
+// Regra do Igor (27/12): o que o personagem carrega é igual ao item equipado no inventário, em qualquer nível. Por isso cada arma tem
+// aqui o seu desenho em sprites_arte (feito da mesma arte do ícone por ferramentas/armas_itens.py) e o x do cabo na imagem. Arma nova: uma
+// linha aqui. arma_espada2 a 4, arma_cajado2 a 4, arma_machado1 a 4 e escudo1 a 4 estão guardados para itens futuros (fazer o ícone deles junto).
+const ARMAS = { espada: ['arma_item_espada', 3.4], espadaref: ['arma_item_espadaref', 3.6], cajado: ['arma_item_cajado', 7.1], cajadoruna: ['arma_item_cajadoruna', 6.4], machadinha: ['arma_item_machadinha', 6.5], clava: ['arma_clava', 4] };
+// Escudos: três vistas por item, em sprites_arte/escudo<vista><desenho>: frente, 3/4 (q) e perfil (l).
+const ESCUDOS = { escudo: '0', escudocasca: 'casca' };
+const escudoArte = (item, vista) => PECA['escudo' + vista + ESCUDOS[item]];
 function shieldBack(x, cx, cy, rx, ry, item = EQ.kael.escudo) {
-  const [im, n] = escudoArte(item, ''); if (!im) return; const h = (ry + 1) * 2.1, w = h * im.width / im.height;
+  const im = escudoArte(item, ''); if (!im) return; const h = (ry + 1) * 2.1, w = h * im.width / im.height;
   x.drawImage(im, cx - w / 2, cy - h / 2, w, h);
-  if (n > 2) { x.save(); x.globalCompositeOperation = 'lighter'; glow(x, cx, cy, rx + 3, n > 3 ? '255,220,130' : '110,200,255', .14 + .1 * Math.sin(t0 * 4)); x.restore(); }
 }
 function shieldDiag(x, cx, cy, dg, h = 17) { // visto em 3/4, virado para onde ele olha
-  const [im] = escudoArte(EQ.kael.escudo, 'q'); if (!im) return; const w = h * im.width / im.height;
+  const im = escudoArte(EQ.kael.escudo, 'q'); if (!im) return; const w = h * im.width / im.height;
   x.save(); x.translate(cx, cy); x.scale(dg, 1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore();
 }
 // Escudo na mão: a face aponta para onde o Kael olha. De lado aparece de perfil, na diagonal em 3/4, de frente inteiro
@@ -4229,11 +4219,11 @@ const DENTRO = new Map();
 function escudoErguido(x, X, Y, dir, s, dg) {
   if (dir === 'side') return shieldEdge(x, X + 8 * s, Y - 18, -s, 20);
   if (dir === 'down') return dg ? shieldDiag(x, X + 6 * dg, Y - 17, dg, 18) : shieldBack(x, X + 4, Y - 17, 7, 7.5);
-  const [im] = escudoArte(EQ.kael.escudo, dg ? 'q' : ''); if (!im) return; let c = DENTRO.get(im);
+  const im = escudoArte(EQ.kael.escudo, dg ? 'q' : ''); if (!im) return; let c = DENTRO.get(im);
   if (!c) { const w = im.width, h = im.height, [o, y] = mk(w * 4, h * 4); y.imageSmoothingEnabled = true; y.drawImage(im, 0, 0, w * 4, h * 4); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(34,20,12,.72)'; y.fillRect(0, 0, w * 4, h * 4); DENTRO.set(im, c = o); }
   const h = 19, w = h * im.width / im.height; x.save(); x.imageSmoothingEnabled = true; x.translate(X + (dg ? 7 * dg : 5), Y - 21); x.scale(dg ? -dg : 1, 1); x.drawImage(c, -w / 2, -h / 2, w, h); x.restore();
 }
-function shieldEdge(x, cx, cy, s, h = 17) { const [im] = escudoArte(EQ.kael.escudo, 'l'); if (!im) return; const w = h * im.width / im.height; x.save(); x.translate(cx, cy); x.scale(s > 0 ? 1 : -1, 1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
+function shieldEdge(x, cx, cy, s, h = 17) { const im = escudoArte(EQ.kael.escudo, 'l'); if (!im) return; const w = h * im.width / im.height; x.save(); x.translate(cx, cy); x.scale(s > 0 ? 1 : -1, 1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
 // ----- golpes do Kael com o corpo inteiro -----
 // O sprite parado é recortado (cabeça e tronco) e as pernas e os braços são desenhados por cima com joelho e cotovelo (IK),
 // então quadril, tronco, passada e espada se movem juntos. Uma linha de GOLPES por pose-chave:
@@ -4285,8 +4275,7 @@ function quadroGolpe(id, step, k) {
   let n = 0; while (n < 3 && k >= cortes[n]) n++;
   return [row, row === 0 ? [0, 2, 1, 3][n] : n];
 }
-// Bram na batalha: bram_golpes e bram_poses são só o corpo (ferramentas/bram_arma.py), e a arma equipada entra por trás da mão,
-// no desenho do nível atual. Em cada quadro: ponta do cabo x, y e direção da ponta x, y, em pixels da folha; 1 = lâmina para o outro lado.
+// Bram na batalha: bram_golpes e bram_poses são só o corpo (ferramentas/bram_arma.py), e a arma equipada entra por trás da mão. Em cada quadro: ponta do cabo x, y e direção da ponta x, y, em pixels da folha; 1 = lâmina para o outro lado.
 const GUARDA_BRAM = [134, 188, 99, 127, 1];
 const MAO_BRAM = {
   golpes: [[GUARDA_BRAM, [177, 176, 218, 133], [143, 164, 97, 108, 1], GUARDA_BRAM], [GUARDA_BRAM, [175, 191, 213, 129], [182, 158, 203, 88], GUARDA_BRAM], [[133, 191, 101, 130, 1], [148, 72, 96, 106], [147, 198, 206, 213], [148, 213, 200, 171]]],
@@ -4297,10 +4286,10 @@ const MAO_BRAM = {
 const MAO = {"kael":{"golpes":[[[124,172,83,125,130,179,138,188],[190,164,218,142,184,170],[122,146,80,110,130,153],[122,172,81,125,129,178,136,186]],[[124,173,83,126,130,180,139,187],[184,172,222,122,179,182],[190,141,210,86,186,150],[122,173,81,126,130,180,136,188]],[[124,174,84,127,130,181,139,188],[128,94,78,127,136,92],[166,208,224,232,158,204],[164,200,210,166,154,206]]],"golpes_f":[[[112,108,153,47],[116,150,80,92,122,158,130,165],[139,195,78,234,148,191,154,186],[106,191,72,218,114,188]],[[114,166,74,113,122,172,130,180],[178,165,215,108,173,174],[186,128,208,64,182,137],[114,167,75,114,122,174,128,181]],[[115,166,75,112,122,174,129,181],[118,76,68,112,126,72],[166,204,223,232,158,200],[163,194,211,156,154,202]]],"golpes_c":[[[170,112,131,46,176,120],[172,138,207,82,168,145],[165,138,208,94,158,146,151,153],[178,192,213,216,174,188]],[[175,166,213,113,170,174],[109,161,79,105,113,170],[108,124,84,60,112,131],[174,162,204,108,170,172]],[[175,167,213,115,170,176],[172,70,216,102,164,67],[122,208,74,230],[190,167,188,231,190,156]]],"poses":[[185,145,203,92,182,154],[175,144,196,92,170,153,168,161],[178,184,177,235,179,175],null,[155,224,206,236,146,220],null,null,[182,98,162,47,186,107]]},"lira":{"golpes":[[[176,220,86,132,122,170,144,187],[148,201,224,140,186,170],[176,198,80,113,122,150,139,161],[172,220,82,131,120,170,144,187]],[[176,221,84,132,122,171,146,188],[155,218,224,130,178,184,184,174],[164,206,209,86,186,148],[174,221,82,132,120,171,144,188]],[[176,227,85,134,122,171,144,190],[176,70,77,123,133,94],[124,192,216,230,159,206],[142,218,217,168,156,207]]],"poses":[[119,214,205,104,150,172,172,146],[136,220,201,98,156,170,174,148],[179,232,186,109,182,175],null,[110,235,204,228],[166,236,188,114,178,171],null,[209,170,159,61,182,112]]}};
 const PUNHO = .71; // altura da guarda na imagem da espada, a partir da ponta
 function armaNaMao(x, id, m) { // x na origem do quadro de 72x64
-  const nome = EQ[id].arma; if (!m || !nome) return; const fam = FAMILIA[nome]?.[0], im = PECA[fam ? fam + nivelArma(nome, id) : nome]; if (!im) return;
+  const nome = EQ[id].arma, im = PECA[nome]; if (!m || !im) return;
   let [bx, by, tx, ty] = m.map(v => v / 4); const d = Math.hypot(tx - bx, ty - by), ux = (tx - bx) / d, uy = (ty - by) / d, h = im.height;
   let L = h * .75; if (id === 'kael') { L = h * clamp(d / (PUNHO * h), .8, 1); bx -= ux * L * (1 - PUNHO); by -= uy * L * (1 - PUNHO); } else if (id === 'lira') L = h * clamp(d / h, .68, .9);
-  peca(x, nome, bx, by, bx + ux * L, by + uy * L, 0, h, im.width / 2, id === 'bram' && !!m[4]);
+  peca(x, nome, bx, by, bx + ux * L, by + uy * L, id === 'bram' && !!m[4]);
 }
 function quadroArmado(x, im, sx, sy, id, m) { // corpo e arma equipada num quadro de 72x64
   const frente = id !== 'bram' && m?.length > 4 && EQ[id].arma; if (!frente || id === 'lira') armaNaMao(x, id, m); // a copa do cajado fica atrás do cabelo
@@ -4357,12 +4346,12 @@ function impactoAr(x, m) {
   if (t < .15) { const k = 1 - t / .15; glow(x, 0, -3, 18 * k + 5, '255,226,170', .8 * k); x.strokeStyle = `rgba(255,255,235,${k})`; x.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + .2, L = (i % 2 ? 10 : 18) * (1.3 - k * .5); x.beginPath(); x.moveTo(Math.cos(a) * 4, Math.sin(a) * 3 - 3); x.lineTo(Math.cos(a) * L, Math.sin(a) * L * .75 - 3); x.stroke(); } }
   x.restore();
 }
-function blade(x, x0, y0, x1, y1, item = EQ.kael.arma) { const L = Math.hypot(x1 - x0, y1 - y0) || 1; peca(x, item || 'espada', x0 - (x1 - x0) / L * 3.5, y0 - (y1 - y0) / L * 3.5, x1, y1, 1, 21, 5.5); }
+function blade(x, x0, y0, x1, y1, item = EQ.kael.arma) { const L = Math.hypot(x1 - x0, y1 - y0) || 1; peca(x, item || 'espada', x0 - (x1 - x0) / L * 3.5, y0 - (y1 - y0) / L * 3.5, x1, y1); }
 function staff(x, sx, y0, y1, item = EQ.lira.arma) {
-  peca(x, item === 'cajadoruna' ? item : 'cajado', sx, y1, sx, y0 - 6, 1, 40, 6.2);
+  peca(x, item || 'cajado', sx, y1, sx, y0 - 6);
   if (item === 'cajadoruna') glowW(x, sx, y0 - 2, 9, '120,230,255', .45 + .15 * Math.sin(t0 * 3)); else glowW(x, sx, y0 - 2, 7, '170,255,140', .35 + .15 * Math.sin(t0 * 3));
 }
-function axe(x, x0, y0, x1, y1, f, item = EQ.bram.arma) { const L = Math.hypot(x0 - x1, y0 - y1) || 1; peca(x, item === 'clava' ? 'clava' : 'machadinha', x1, y1, x0 + (x0 - x1) / L * 4, y0 + (y0 - y1) / L * 4, 1, 22, item === 'clava' ? 6 : 7, f < 0); }
+function axe(x, x0, y0, x1, y1, f, item = EQ.bram.arma) { const L = Math.hypot(x0 - x1, y0 - y1) || 1; peca(x, item || 'machadinha', x1, y1, x0 + (x0 - x1) / L * 4, y0 + (y0 - y1) / L * 4, f < 0); }
 // ----- tela de equipamento (menu de pausa) -----
 let eqWho = 'kael';
 // ---------- Inventário: Mochila, Equipamentos, Itens de missão e Materiais ----------
@@ -5794,7 +5783,7 @@ window.JOGO = {
 (async () => {
   IMG.efeitos = await load('sprites_arte/efeitos.png'); IMG.efeitos2 = await load('sprites_arte/efeitos2.png');
   await Promise.all(CEN_NOMES.filter(n => !deRegiao(n)).map(poeCen));
-  await Promise.all(['doran', 'maren', 'elias', 'ilse', ...Object.keys(VILL), ...new Set(AGDEF.map(d => d.img))].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }).concat(['pipo_corre', 'lia_corre', 'lanterna_mao'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); })).concat(['kael', 'lira', 'bram', 'f_lira', 'f_bram', 'kael_d', 'f_lira_d', 'f_bram_d', 'kael_golpes', 'lira_golpes', 'bram_golpes', 'bram_golpes2', 'kael_golpes_f', 'kael_golpes_c', 'kael_poses', 'lira_poses', 'bram_poses', 'ini_musgo', 'ini_guardiao', 'ini_besouro', 'ini_fogo'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }), Object.keys(CABO).flatMap(f => [0, 1, 2, 3, 4].map(async n => { PECA[f + n] = folhaHD(await load('sprites_arte/arma_' + f + n + '.png'), 4); })), load('sprites_arte/arma_clava.png').then(im => { PECA.clava = folhaHD(im, 4); }), ['', 'q', 'l'].flatMap(v => [0, 1, 2, 3, 4].map(async n => { PECA['escudo' + v + n] = folhaHD(await load('sprites_arte/escudo' + v + n + '.png'), 4); })), ['espada', 'espadaref', 'cajado', 'cajadoruna', 'machadinha', 'escudo', 'escudo_q', 'escudo_l', 'escudocasca', 'escudocasca_q', 'escudocasca_l'].map(async n => { PECA[n] = folhaHD(await load('sprites_hd/eq_' + n + '.png')); })));
+  await Promise.all(['doran', 'maren', 'elias', 'ilse', ...Object.keys(VILL), ...new Set(AGDEF.map(d => d.img))].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }).concat(['pipo_corre', 'lia_corre', 'lanterna_mao'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); })).concat(['kael', 'lira', 'bram', 'f_lira', 'f_bram', 'kael_d', 'f_lira_d', 'f_bram_d', 'kael_golpes', 'lira_golpes', 'bram_golpes', 'bram_golpes2', 'kael_golpes_f', 'kael_golpes_c', 'kael_poses', 'lira_poses', 'bram_poses', 'ini_musgo', 'ini_guardiao', 'ini_besouro', 'ini_fogo'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }), Object.keys(ARMAS).map(async n => { PECA[n] = folhaHD(await load('sprites_arte/' + ARMAS[n][0] + '.png'), 4); }), ['', 'q', 'l'].flatMap(v => Object.values(ESCUDOS).map(async n => { PECA['escudo' + v + n] = folhaHD(await load('sprites_arte/escudo' + v + n + '.png'), 4); }))));
   for (const k in VILL) { // retrato provisório: rosto do sprite ampliado
     const im = IMG[k], fw = im.width / (VILL[k].kid ? 4 : 3), [c, x] = mk(64, 64); x.fillStyle = '#20302e'; x.fillRect(0, 0, 64, 64);
     x.drawImage(im, 0, 0, fw, 20, (64 - fw * 2.6) / 2, 4, fw * 2.6, 52); CAST[k] = { nome: VILL[k].nome, tem: ['neutro'], pixel: true, data: c.toDataURL() };
