@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27d',
+    pt: ['Armas do trio', 'Na batalha, Kael, Lira e Bram mostram a arma equipada, no visual do nível atual, em todos os golpes e poses.', 'Nas costas, a arma acompanha os passos e aparece do lado certo em todas as direções.'],
+    en: ["The trio's weapons", 'In battle, Kael, Lira and Bram show their equipped weapon, with the look of their current level, in every attack and pose.', 'On their backs, weapons follow each step and sit on the correct side in every direction.'],
+    es: ['Armas del trío', 'En batalla, Kael, Lira y Bram muestran el arma equipada, con el aspecto de su nivel actual, en todos los golpes y poses.', 'En la espalda, el arma acompaña los pasos y aparece del lado correcto en todas las direcciones.'] },
   { d: '2026-12-27c',
     pt: ['Caverna da montanha', 'A caverna da Montanha do Pico agora se abre num paredão de rocha, com picos nevados e pinheiros em volta.'],
     en: ['Mountain cave', 'The cave on Peak Mountain now opens into a rock wall, surrounded by snowy peaks and pines.'],

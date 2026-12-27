@@ -1219,14 +1219,14 @@ function drawKael(x) {
   const row = dg ? (P.dir === 'up' ? 2 : 0) + (P.moving ? 1 : 0) : SPR.rows[P.dir + (P.moving ? '_walk' : '_idle')];
   const fr = P.moving ? ((P.t * 11) | 0) % SPR.walkN : ((t0 * 1.6) | 0) % 4;
   const im = dg ? IMG.kael_d : IMG.kael, sx = fr * SPR.W, sy = row * SPR.H, X = liso(P.x), Y = liso(P.y);
-  shadow(x, X, Y, 7);
+  shadow(x, X, Y, 7); const bal = balanco(fr, P.moving, P.dir, dg);
   const s = P.flip ? -1 : 1, guard = FA.guard && EQ.kael.escudo;
-  drawGear(x, 'kael', X, Y, P.dir, P.flip, 'back', { dg, semEscudo: guard });
+  drawGear(x, 'kael', X, Y, P.dir, P.flip, 'back', { dg, bal, semEscudo: guard });
   if (guard && P.dir === 'up') escudoErguido(x, X, Y, 'up', s, dg);
   if (flip) { x.save(); x.translate(X, 0); x.scale(-1, 1); x.drawImage(im, sx, sy, SPR.W, SPR.H, -20, Y - 46, SPR.W, SPR.H); x.restore(); }
   else x.drawImage(im, sx, sy, SPR.W, SPR.H, X - 20, Y - 46, SPR.W, SPR.H);
   if (FA.hurt) { x.save(); x.globalCompositeOperation = 'lighter'; glow(x, X, Y - 20, 16, '255,120,80', FA.hurt); x.restore(); }
-  drawGear(x, 'kael', X, Y, P.dir, P.flip, 'front', { dg, semEscudo: guard });
+  drawGear(x, 'kael', X, Y, P.dir, P.flip, 'front', { dg, bal, semEscudo: guard });
   if (guard && P.dir !== 'up') escudoErguido(x, X, Y, P.dir, s, dg);
   drawCombo(x, X, Y);
 }
@@ -3214,13 +3214,13 @@ function updFollowers(dt) {
     f.moving = d > .4; if (f.moving) { f.x += (s.x - f.x) * Math.min(1, dt * 14); f.y += (s.y - f.y) * Math.min(1, dt * 14); f.dir = s.dir; f.flip = s.flip; f.dg = s.dg; f.t += dt * (running() ? 1.6 : 1); }
   }
 }
-const naFila = f => ({ y: f.y, f: () => drawSheetUnit(g, IMG[f.img], f.x, f.y, f.dir, f.flip, f.moving, f.t, { ph: f.lag, gear: f.id, diag: f.dir !== 'side' && f.dg ? [IMG[f.img + '_d'], f.dg] : null }) });
+const naFila = f => ({ y: f.y, f: () => drawSheetUnit(g, IMG[f.img], f.x, f.y, f.dir, f.flip, f.moving, f.t, { ph: f.lag, gear: f.id, dg: f.dir !== 'side' ? f.dg : 0, diag: f.dir !== 'side' && f.dg ? [IMG[f.img + '_d'], f.dg] : null }) });
 const TINTA = {};
 function drawSheetUnit(x, im, X, Y, dir, flip, moving, t, opt = {}) {
   const ch = im.height / 6, fr = moving ? ((t * 11) | 0) % SPR.walkN : ((t0 * 1.6 + (opt.ph || 0)) | 0) % 4;
   let row = SPR.rows[dir + (moving ? '_walk' : '_idle')];
   if (opt.diag) { im = opt.diag[0]; flip = opt.diag[1] < 0; row = (dir === 'up' ? 2 : 0) + (moving ? 1 : 0); }
-  X = liso(X); Y = liso(Y);
+  X = liso(X); Y = liso(Y); if (opt.gear) opt.bal = balanco(fr, moving, dir, opt.dg);
   if (!opt.noShadow) shadow(x, X, Y, 7);
   const dy = Y - ch + 2 - (opt.lift || 0);
   if (opt.gear && !opt.ko) drawGear(x, opt.gear, X, Y, dir, flip, 'back', opt);
@@ -3882,9 +3882,9 @@ function desenhaPose(x, u, n) {
   if (u.glow) glowW(x, X, Y - 14, 22, u.glow, .35 + .15 * Math.sin(t0 * 12));
   if (u.buf.provoca && !u.ko) { x.save(); x.globalCompositeOperation = 'lighter'; const p = .5 + .5 * Math.sin(t0 * 5); x.strokeStyle = `rgba(255,170,80,${.35 + .3 * p})`; x.lineWidth = 1.5; x.beginPath(); x.ellipse(X, Y + 1, 16 + p * 2, 5.5 + p, 0, 0, 7); x.stroke(); glow(x, X, Y - 2, 18, '255,150,60', .22 + .1 * p); x.restore(); }
   shadow(x, X, Y, n === POSE.desmaiado ? 13 : 8);
-  const folego = n === POSE.cansado ? 1 + .018 * Math.sin(t0 * 5) : n === POSE.defesa ? 1 + .008 * Math.sin(t0 * 3) : 1; let c = im, sx = n * 72;
-  if (u.flash > 0) { const [k, q] = TINTA.pose ||= mkHD(72, 64); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 72, 64); if (u.id === 'bram') armaBram(q, MAO_BRAM.poses[n]); q.drawImage(im, sx, 0, 72, 64, 0, 0, 72, 64); q.globalCompositeOperation = 'source-atop'; q.fillStyle = `rgba(255,255,255,${u.flash * .8})`; q.fillRect(0, 0, 72, 64); c = k; sx = 0; }
-  x.save(); x.translate(X, Y - L); x.scale(-1, folego); if (c === im && u.id === 'bram') { x.save(); x.translate(-36, -60); armaBram(x, MAO_BRAM.poses[n]); x.restore(); } x.drawImage(c, sx, 0, 72, 64, -36, -60, 72, 64); x.restore();
+  const folego = n === POSE.cansado ? 1 + .018 * Math.sin(t0 * 5) : n === POSE.defesa ? 1 + .008 * Math.sin(t0 * 3) : 1, mao = (u.id === 'bram' ? MAO_BRAM : MAO[u.id]).poses[n]; let c = im, sx = n * 72;
+  if (u.flash > 0) { const [k, q] = TINTA.pose ||= mkHD(72, 64); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 72, 64); quadroArmado(q, im, sx, 0, u.id, mao); q.globalCompositeOperation = 'source-atop'; q.fillStyle = `rgba(255,255,255,${u.flash * .8})`; q.fillRect(0, 0, 72, 64); c = k; sx = 0; }
+  x.save(); x.translate(X, Y - L); x.scale(-1, folego); x.translate(-36, -60); if (c === im) quadroArmado(x, im, sx, 0, u.id, mao); else x.drawImage(c, 0, 0, 72, 64, 0, 0, 72, 64); x.restore();
   if (u.ko) return;
   if (n === POSE.defesa && u.id === 'kael' && EQ.kael.escudo) { const d = clamp(1 - (T - (u.defl ?? -9)) / .4, 0, 1), ex = X - 12 - Math.sin(d * Math.PI) * 7, ey = Y - 17 - d * 2; shieldEdge(x, ex, ey, 1, 20); if (d > 0) { x.save(); x.globalCompositeOperation = 'lighter'; glow(x, ex - 4, ey, 16, '255,240,190', d); x.restore(); } }
   if (u.buf.furia) glowW(x, X, Y - 12, 16, '255,80,50', .25 + .1 * Math.sin(t0 * 14));
@@ -4036,25 +4036,28 @@ function bonus(id, k) { let v = 0; const e = EQ[id]; if (!e) return 0; for (cons
 const stt = (u, k) => u.m[k] + (u.side === 'p' ? bonus(u.id, k) : 0);
 const has = (id, item) => EQ[id] && Object.values(EQ[id]).includes(item);
 function updEquipBtn() {}
+// quanto o corpo sobe em cada quadro parado ou andando (medido nas folhas do trio): a arma e o escudo sobem junto
+const balanco = (fr, anda, dir, dg) => anda ? (fr % 4 > 1 ? (dg ? (dir === 'up' ? 1.75 : 1) : dir === 'side' ? 1.3 : .5) : 0) : [0, .25, .5, .25][fr % 4];
 // desenho dos itens por cima/atrás do sprite (40x48, pés em Y)
 function drawGear(x, id, X, Y, dir, flip, layer, opt = {}) {
-  const e = EQ[id]; if (!e) return; const s = flip ? -1 : 1, lift = opt.lift || 0; Y -= lift;
+  const e = EQ[id]; if (!e) return; const s = flip ? -1 : 1, lift = opt.lift || 0; Y -= lift + (opt.bal || 0);
   const back = layer === 'back';
   const dg = opt.dg || 0; // andando na diagonal o escudo vira junto com o corpo
   // arma guardada nas costas, presa por uma correia (na luta ela já está na mão)
   if (e.arma) {
     const lado = dir === 'side', naFrente = dir === 'up', W0 = dg ? -2 * dg : 0;
     if (back !== naFrente) {
-      // [ponta de cima x, y, ponta de baixo x, y], medidos do pé do personagem; de lado o x acompanha para onde olha
-      const [ax, ay, bx, by] = ({ kael: { down: [-11, -31, 6, -9], up: [-8, -30, 7, -9], side: [-10, -31, -3, -8] }, lira: { down: [11, -36, -7, -6], up: [9, -36, -7, -6], side: [-10, -37, -4, -5] }, bram: { down: [12, -32, -5, -10], up: [11, -32, -5, -10], side: [-11, -32, -4, -10] } }[id] || {})[dir] || [];
+      // [ponta de cima x, y, ponta de baixo x, y], medidos do pé do personagem; de lado o x acompanha para onde olha.
+      // De costas é o espelho da vista de frente, porque a arma sai sempre do mesmo ombro
+      const [ax, ay, bx, by] = ({ kael: { down: [-11, -31, 6, -9], up: [8, -30, -7, -9], side: [-10, -31, -3, -8] }, lira: { down: [11, -36, -7, -6], up: [-9, -36, 7, -6], side: [-10, -37, -4, -5] }, bram: { down: [12, -32, -5, -10], up: [-11, -32, 5, -10], side: [-11, -32, -4, -10] } }[id] || {})[dir] || [];
       if (ax !== undefined) {
         const tx = X + (lado ? ax * s : ax) + W0, bX = X + (lado ? bx * s : bx) + W0, ty = Y + ay, bY = Y + by;
         if (id === 'kael') blade(x, tx, ty, bX, bY);
-        else if (id === 'lira') { const c = e.arma === 'cajadoruna' ? e.arma : 'cajado'; peca(x, c, bX, bY, tx, ty, 1, 40, 6.2); glowW(x, tx, ty + 3, 6, c === 'cajadoruna' ? '120,230,255' : '170,255,140', .22 + .1 * Math.sin(t0 * 3)); }
-        else axe(x, tx, ty, bX, bY, lado ? -s : 1);
+        else if (id === 'lira') { const c = e.arma === 'cajadoruna' ? e.arma : 'cajado'; peca(x, c, bX, bY, tx, ty, 1, 40, 6.2, naFrente || lado && s > 0); glowW(x, tx, ty + 3, 6, c === 'cajadoruna' ? '120,230,255' : '170,255,140', .22 + .1 * Math.sin(t0 * 3)); }
+        else axe(x, tx, ty, bX, bY, lado ? -s : naFrente ? -1 : 1);
       }
     }
-    if (!back) { // a correia: do ombro ao quadril, por cima da roupa
+    if (!back && !naFrente) { // a correia (de costas, a arma a cobre): do ombro ao quadril, por cima da roupa
       const d = lado ? s : 1, a = [X - 5 * d, Y - 23], b = [X + 3 * d, Y - 13];
       for (const [w, c] of [[2.2, C.out], [1.2, '#8a5a2c']]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
       R(x, '#e8c060', (a[0] + b[0]) / 2 - 1, (a[1] + b[1]) / 2 - 1, 2, 2);
@@ -4081,7 +4084,7 @@ function peca(x, nome, bx, by, tx, ty, topo, base, meio, espelha) { // em pé en
   x.save(); x.translate(bx, by); x.rotate(Math.atan2(tx - bx, by - ty)); if (espelha) x.scale(-1, 1); x.drawImage(im, -meio * ex, -base * ey, im.width * ex, im.height * ey); if (n > 1) efeitoArma(x, fam, n, L); x.restore();
 }
 // Armas do Gemini (sprites_arte/arma_*): 5 aparências por família, pelo nível de quem usa (1, 5, 10, 15 e 20). A versão
-// refinada começa pelo menos na segunda. A clava tem um desenho só (arma_clava). Os golpes de lado têm folha própria para as armas melhores.
+// refinada começa pelo menos na segunda. A clava tem um desenho só (arma_clava). Nos golpes e poses a arma entra pela tabela MAO.
 const CABO = { espada: [3.7, 4.2, 4, 4.2, 5.6], cajado: [6, 7.3, 5.7, 8.5, 11.8], machado: [3.6, 4.9, 9.1, 9.6, 10.2] }; // onde fica o cabo em cada imagem
 const FAMILIA = { espada: ['espada', 'kael'], espadaref: ['espada', 'kael'], cajado: ['cajado', 'lira'], cajadoruna: ['cajado', 'lira'], machadinha: ['machado', 'bram'] };
 function nivelArma(nome, dono) { const nv = dono === 'kael' ? HERO.nv : (PARTY.find(u => u.id === dono) || HERO).nv; return Math.max(nome === 'espadaref' || nome === 'cajadoruna' ? 1 : 0, Math.min(4, Math.floor(nv / 5))); }
@@ -4157,7 +4160,7 @@ function pose(dir, step, k, id = 'kael') {
   return a.map((v, i) => i === 13 ? v : v + (b[i] - v) * e);
 }
 // Golpes desenhados (sprites_arte/*_golpes.png, por ferramentas/gemini.py): 3 linhas (corte, de baixo para cima, salto) de 4 quadros
-// de 72x64, vistos de lado olhando para a direita, já com a arma. O Kael tem também folhas de frente e de costas; Lira e Bram só usam a vista de lado.
+// de 72x64, vistos de lado olhando para a direita, sem a arma (ver MAO). O Kael tem também folhas de frente e de costas; Lira e Bram só usam a vista de lado.
 const GOLPE_LIRA = { lanca: 0, ergue: 1, finca: 2 };
 function quadroGolpe(id, step, k) {
   const row = id === 'lira' ? GOLPE_LIRA[step] : Math.min(step, 2), h = id === 'lira' ? GESTO[step].hit : SW(id, step).hit;
@@ -4172,18 +4175,34 @@ const MAO_BRAM = {
   golpes: [[GUARDA_BRAM, [177, 176, 218, 133], [143, 164, 97, 108, 1], GUARDA_BRAM], [GUARDA_BRAM, [175, 191, 213, 129], [182, 158, 203, 88], GUARDA_BRAM], [[133, 191, 101, 130, 1], [148, 72, 96, 106], [147, 198, 206, 213], [148, 213, 200, 171]]],
   poses: [[181, 168, 193, 103], [164, 177, 187, 103], [179, 154, 178, 232, 1], null, [135, 232, 189, 218], null, null, [199, 112, 164, 56]],
 };
-function armaBram(x, m) { // x na origem do quadro de 72x64
-  const arma = EQ.bram.arma, nome = arma === 'clava' ? 'clava' : 'machadinha', im = PECA[nome === 'clava' ? nome : 'machado' + nivelArma(nome, 'bram')]; if (!m || !arma || !im) return;
-  const [bx, by, tx, ty] = m.map(v => v / 4), k = im.height * .75 / Math.hypot(tx - bx, ty - by); peca(x, nome, bx, by, bx + (tx - bx) * k, by + (ty - by) * k, 0, im.height, im.width / 2, !!m[4]);
+// Kael e Lira (ferramentas/trio_arma.py lê esta tabela, por isso ela é JSON): guarda da espada ou pé do cajado x, y, ponta x, y e centro de
+// cada mão. A arma passa pela frente do corpo e as mãos são redesenhadas por cima. Sem mãos na lista, ela fica atrás do corpo.
+const MAO = {"kael":{"golpes":[[[124,172,83,125,130,179,138,188],[190,164,218,142,184,170],[122,146,80,110,130,153],[122,172,81,125,129,178,136,186]],[[124,173,83,126,130,180,139,187],[184,172,222,122,179,182],[190,141,210,86,186,150],[122,173,81,126,130,180,136,188]],[[124,174,84,127,130,181,139,188],[128,94,78,127,136,92],[166,208,224,232,158,204],[164,200,210,166,154,206]]],"golpes_f":[[[112,108,153,47],[116,150,80,92,122,158,130,165],[139,195,78,234,148,191,154,186],[106,191,72,218,114,188]],[[114,166,74,113,122,172,130,180],[178,165,215,108,173,174],[186,128,208,64,182,137],[114,167,75,114,122,174,128,181]],[[115,166,75,112,122,174,129,181],[118,76,68,112,126,72],[166,204,223,232,158,200],[163,194,211,156,154,202]]],"golpes_c":[[[170,112,131,46,176,120],[172,138,207,82,168,145],[165,138,208,94,158,146,151,153],[178,192,213,216,174,188]],[[175,166,213,113,170,174],[109,161,79,105,113,170],[108,124,84,60,112,131],[174,162,204,108,170,172]],[[175,167,213,115,170,176],[172,70,216,102,164,67],[122,208,74,230],[190,167,188,231,190,156]]],"poses":[[185,145,203,92,182,154],[175,144,196,92,170,153,168,161],[178,184,177,235,179,175],null,[155,224,206,236,146,220],null,null,[182,98,162,47,186,107]]},"lira":{"golpes":[[[176,220,86,132,122,170,144,187],[148,201,224,140,186,170],[176,198,80,113,122,150,139,161],[172,220,82,131,120,170,144,187]],[[176,221,84,132,122,171,146,188],[155,218,224,130,178,184,184,174],[164,206,209,86,186,148],[174,221,82,132,120,171,144,188]],[[176,227,85,134,122,171,144,190],[176,70,77,123,133,94],[124,192,216,230,159,206],[142,218,217,168,156,207]]],"poses":[[119,214,205,104,150,172,172,146],[136,220,201,98,156,170,174,148],[179,232,186,109,182,175],null,[110,235,204,228],[166,236,188,114,178,171],null,[209,170,159,61,182,112]]}};
+const PUNHO = .71; // altura da guarda na imagem da espada, a partir da ponta
+function armaNaMao(x, id, m) { // x na origem do quadro de 72x64
+  const nome = EQ[id].arma; if (!m || !nome) return; const fam = FAMILIA[nome]?.[0], im = PECA[fam ? fam + nivelArma(nome, id) : nome]; if (!im) return;
+  let [bx, by, tx, ty] = m.map(v => v / 4); const d = Math.hypot(tx - bx, ty - by), ux = (tx - bx) / d, uy = (ty - by) / d, h = im.height;
+  let L = h * .75; if (id === 'kael') { L = h * clamp(d / (PUNHO * h), .8, 1); bx -= ux * L * (1 - PUNHO); by -= uy * L * (1 - PUNHO); } else if (id === 'lira') L = h * clamp(d / h, .68, .9);
+  peca(x, nome, bx, by, bx + ux * L, by + uy * L, 0, h, im.width / 2, id === 'bram' && !!m[4]);
+}
+function quadroArmado(x, im, sx, sy, id, m) { // corpo e arma equipada num quadro de 72x64
+  const frente = id !== 'bram' && m?.length > 4 && EQ[id].arma; if (!frente || id === 'lira') armaNaMao(x, id, m); // a copa do cajado fica atrás do cabelo
+  x.drawImage(im, sx, sy, 72, 64, 0, 0, 72, 64); if (!frente) return;
+  const p = m.map(v => v / 4), maos = []; for (let i = 4; i < p.length; i += 2) maos.push([p[i], p[i + 1]]);
+  x.save();
+  if (id === 'lira') { // na frente do corpo passa só o cabo, da mão de cima para baixo
+    const longe = ([a, b]) => Math.hypot(a - p[2], b - p[3]), [hx, hy] = maos.reduce((a, b) => longe(b) < longe(a) ? b : a, [p[0], p[1]]), d = Math.hypot(hx - p[0], hy - p[1]) || 1, ux = (hx - p[0]) / d, uy = (hy - p[1]) / d, fx = p[0] - ux * 5, fy = p[1] - uy * 5;
+    x.beginPath(); for (const [a, b] of [[hx - uy * 6, hy + ux * 6], [hx + uy * 6, hy - ux * 6], [fx + uy * 6, fy - ux * 6], [fx - uy * 6, fy + ux * 6]]) x.lineTo(a, b); x.clip();
+  }
+  armaNaMao(x, id, m); x.restore(); x.save(); x.beginPath(); for (const [a, b] of maos) { x.moveTo(a + 1.7, b); x.arc(a, b, 1.7, 0, 7); } x.clip(); x.drawImage(im, sx, sy, 72, 64, 0, 0, 72, 64); x.restore();
 }
 function corpo(x, dir, step, k, id) {
   if (!EQ[id].arma) return x.drawImage(IMG[id === 'kael' ? 'kael' : 'f_' + id], 0, SPR.rows.side_walk * (id === 'bram' ? 52 : 48), 40, id === 'bram' ? 52 : 48, -20, id === 'bram' ? -50 : -46, 40, id === 'bram' ? 52 : 48); // sem arma: só a passada do golpe
   let [row, col] = quadroGolpe(id, step, k);
   const fc = id === 'kael' && (dir === 'down' ? 'f' : dir === 'up' ? 'c' : ''); // de frente e de costas (ferramentas/golpes_fc.py): quadros já em ordem
-  if (fc) { if (row === 0) col = [0, 2, 1, 3][col]; if (fc === 'c' && row === 0 && col === 2) row = 2; return x.drawImage(IMG['kael_golpes_' + fc], col * 72, row * 64, 72, 64, -36, -60, 72, 64); } // de costas, o acerto do corte usa a espada já embaixo
-  const nova = EQ[id].arma === { kael: 'espadaref', lira: 'cajadoruna', bram: 'clava' }[id]; // com a arma melhor, a folha com ela na mão (ferramentas/golpes_novos.py)
-  if (id === 'bram' && !nova) { x.save(); x.translate(-36, -60); armaBram(x, MAO_BRAM.golpes[row][col]); x.restore(); }
-  x.drawImage(IMG[id + (nova ? '_golpes2' : '_golpes')], col * 72, row * 64, 72, 64, -36, -60, 72, 64);
+  if (fc) { if (row === 0) col = [0, 2, 1, 3][col]; if (fc === 'c' && row === 0 && col === 2) row = 2; } // de costas, o acerto do corte usa a espada já embaixo
+  const folha = fc ? 'golpes_' + fc : EQ[id].arma === 'clava' ? 'golpes2' : 'golpes'; // a clava tem folha própria, já com ela na mão (ferramentas/golpes_novos.py)
+  x.save(); x.translate(-36, -60); quadroArmado(x, IMG[id + '_' + folha], col * 72, row * 64, id, (id === 'bram' ? MAO_BRAM : MAO[id])[folha]?.[row][col]); x.restore();
 }
 function drawGolpe(x, X, Y, dir, flip, step, k, id = 'kael', flash = 0) {
   const p = pose(id === 'lira' ? 'side' : dir, step, k, id), L = p[12] * .6; if (id === 'kael' && dir !== 'side') flip = false;
@@ -5523,7 +5542,7 @@ window.JOGO = {
 (async () => {
   IMG.efeitos = await load('sprites_arte/efeitos.png'); IMG.efeitos2 = await load('sprites_arte/efeitos2.png');
   await Promise.all(CEN_NOMES.filter(n => !deRegiao(n)).map(poeCen));
-  await Promise.all(['doran', 'maren', 'elias', 'ilse', ...Object.keys(VILL), ...new Set(AGDEF.map(d => d.img))].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }).concat(['pipo_corre', 'lia_corre', 'lanterna_mao'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); })).concat(['kael', 'lira', 'bram', 'f_lira', 'f_bram', 'kael_d', 'f_lira_d', 'f_bram_d', 'kael_golpes', 'lira_golpes', 'bram_golpes', 'kael_golpes2', 'lira_golpes2', 'bram_golpes2', 'kael_golpes_f', 'kael_golpes_c', 'kael_poses', 'lira_poses', 'bram_poses', 'ini_musgo', 'ini_guardiao', 'ini_besouro', 'ini_fogo'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }), Object.keys(CABO).flatMap(f => [0, 1, 2, 3, 4].map(async n => { PECA[f + n] = folhaHD(await load('sprites_arte/arma_' + f + n + '.png'), 4); })), load('sprites_arte/arma_clava.png').then(im => { PECA.clava = folhaHD(im, 4); }), ['', 'q', 'l'].flatMap(v => [0, 1, 2, 3, 4].map(async n => { PECA['escudo' + v + n] = folhaHD(await load('sprites_arte/escudo' + v + n + '.png'), 4); })), ['espada', 'espadaref', 'cajado', 'cajadoruna', 'machadinha', 'escudo', 'escudo_q', 'escudo_l', 'escudocasca', 'escudocasca_q', 'escudocasca_l'].map(async n => { PECA[n] = folhaHD(await load('sprites_hd/eq_' + n + '.png')); })));
+  await Promise.all(['doran', 'maren', 'elias', 'ilse', ...Object.keys(VILL), ...new Set(AGDEF.map(d => d.img))].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }).concat(['pipo_corre', 'lia_corre', 'lanterna_mao'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); })).concat(['kael', 'lira', 'bram', 'f_lira', 'f_bram', 'kael_d', 'f_lira_d', 'f_bram_d', 'kael_golpes', 'lira_golpes', 'bram_golpes', 'bram_golpes2', 'kael_golpes_f', 'kael_golpes_c', 'kael_poses', 'lira_poses', 'bram_poses', 'ini_musgo', 'ini_guardiao', 'ini_besouro', 'ini_fogo'].map(async n => { IMG[n] = folhaHD(await load('sprites_arte/' + n + '.png'), 4); }), Object.keys(CABO).flatMap(f => [0, 1, 2, 3, 4].map(async n => { PECA[f + n] = folhaHD(await load('sprites_arte/arma_' + f + n + '.png'), 4); })), load('sprites_arte/arma_clava.png').then(im => { PECA.clava = folhaHD(im, 4); }), ['', 'q', 'l'].flatMap(v => [0, 1, 2, 3, 4].map(async n => { PECA['escudo' + v + n] = folhaHD(await load('sprites_arte/escudo' + v + n + '.png'), 4); })), ['espada', 'espadaref', 'cajado', 'cajadoruna', 'machadinha', 'escudo', 'escudo_q', 'escudo_l', 'escudocasca', 'escudocasca_q', 'escudocasca_l'].map(async n => { PECA[n] = folhaHD(await load('sprites_hd/eq_' + n + '.png')); })));
   for (const k in VILL) { // retrato provisório: rosto do sprite ampliado
     const im = IMG[k], fw = im.width / (VILL[k].kid ? 4 : 3), [c, x] = mk(64, 64); x.fillStyle = '#20302e'; x.fillRect(0, 0, 64, 64);
     x.drawImage(im, 0, 0, fw, 20, (64 - fw * 2.6) / 2, 4, fw * 2.6, 52); CAST[k] = { nome: VILL[k].nome, tem: ['neutro'], pixel: true, data: c.toDataURL() };
