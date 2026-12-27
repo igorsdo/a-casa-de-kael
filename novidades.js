@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27c',
+    pt: ['Caverna da montanha', 'A caverna da Montanha do Pico agora se abre num paredão de rocha, com picos nevados e pinheiros em volta.'],
+    en: ['Mountain cave', 'The cave on Peak Mountain now opens into a rock wall, surrounded by snowy peaks and pines.'],
+    es: ['Cueva de la montaña', 'La cueva de la Montaña del Pico ahora se abre en una pared de roca, rodeada de picos nevados y pinos.'] },
   { d: '2026-12-27b',
     pt: ['Bichos que se movem de verdade', 'Os animais dos campos, da floresta e da montanha agora andam, trotam e saltam com as patas, e param para descansar.', 'Pássaros, coruja, borboletas e mariposas batem as asas. Os passarinhos da praça pulam e bicam o chão, e os patos remam no lago.', 'Quem se assusta com você foge no ritmo do próprio corpo: a lebre dispara aos saltos, a tartaruga vai devagar.'],
     en: ['Animals that really move', 'Animals in the fields, forest and mountain now walk, trot and hop on their own legs, and stop to rest.', 'Birds, owls, butterflies and moths flap their wings. The little birds in the square hop and peck the ground, and the ducks paddle on the pond.', 'Startled animals flee at their own pace: the hare bounds away, the tortoise takes its time.'],
