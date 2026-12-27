@@ -61,7 +61,7 @@ function carrega(id) {
   const R = REGIOES[id];
   return R.p ||= (async () => {
     await Promise.all([...CEN_NOMES.filter(n => n.startsWith(R.cen)).map(poeCen), ...R.img.map(async n => { IMG[n] = await folha4('sprites_arte/' + n + '.png'); })]);
-    R.monta(); poeMemorias(id); voltaMemorias();
+    R.monta(); poeMemorias(id); poePedidos(id); voltaMemorias();
     const [, d] = mk(8, 8), sala = room; room = rooms[id]; for (const p of room.props) if (p.a) p.a(d); room = sala; // pinta antes, para não engasgar
   })().catch(e => { R.p = null; throw e; });
 }
@@ -905,10 +905,12 @@ const MISSOES = [ // principais, em ordem: a primeira ainda não feita é a que 
   { id: 'rio', t: 'Atravesse o rio Claro', ok: () => flags.travessia, alvo: () => [2645, 478, 'vila'] },
   { id: 'colinas', t: 'Veja aonde leva a estrada das colinas', ok: () => flags.colinas, alvo: () => [VW - 30, 477, 'vila'] },
 ];
+// missões de morador entram em PEDIDOS; aqui ficam as que contam sozinhas. xp: experiência ao concluir
 const vitorias = () => Math.min(3, flags.wins || 0);
 const SECUNDARIAS = [
-  { id: 'pao', ativa: () => !flags.trio || flags.pao, t: () => flags.pao ? 'Leve o pão de mel para o Bram' : 'Pegue o pão de mel na cozinha', fim: 'Levar o pão de mel para o Bram', ok: () => flags.pao && flags.trio },
-  { id: 'capim', ativa: () => flags.trio, t: () => `Vença 3 batalhas no capim alto (${vitorias()}/3)`, fim: 'Vencer 3 batalhas no capim alto', ok: () => flags.trio && vitorias() >= 3 },
+  { id: 'pao', ativa: () => !flags.trio || flags.pao, t: () => flags.pao ? 'Leve o pão de mel para o Bram' : 'Pegue o pão de mel na cozinha', fim: 'Levar o pão de mel para o Bram', xp: 10, ok: () => flags.pao && flags.trio },
+  { id: 'capim', ativa: () => flags.trio, t: () => `Vença 3 batalhas no capim alto (${vitorias()}/3)`, fim: 'Vencer 3 batalhas no capim alto', xp: 30, ok: () => flags.trio && vitorias() >= 3 },
+  { id: 'ilseflor', ativa: () => flags.ilse, t: () => `Leve 2 flores-de-neve à Ilse, na montanha (${Math.min(2, MAT.edelvais || 0)}/2)`, fim: 'Levar 2 flores-de-neve à Ilse', xp: 300, ok: () => flags.ilseFlor },
 ];
 const principal = () => MISSOES.find(m => !m.ok());
 const textoM = m => typeof m.t === 'function' ? m.t() : m.t;
@@ -917,8 +919,8 @@ function atualizaMissoes() {
   if (flags.travessia && P.room === 'vila' && P.x > VW - 40) flags.colinas = 1;
   const feitas = [...MISSOES, ...SECUNDARIAS].filter(m => m.ok()).map(m => m.id);
   if (!flags.feitas) flags.feitas = feitas; // jogo recém-carregado: anota sem avisar
-  else { const novas = feitas.filter(id => !flags.feitas.includes(id)); if (novas.length) { flags.feitas.push(...novas); setTimeout(() => toast('Missão concluída · anotada no Diário'), 2000); } }
-  const m = principal(), t = m ? textoM(m) : '', sd = SECUNDARIAS.find(q => q.ativa() && !q.ok()), ts = sd ? sd.t() : '';
+  else { const novas = feitas.filter(id => !flags.feitas.includes(id)); if (novas.length) { flags.feitas.push(...novas); const xp = SECUNDARIAS.reduce((s, m) => s + (novas.includes(m.id) && m.xp || 0), 0), ups = []; if (xp) { ganhaExp(xp, ups); updParty(); } setTimeout(() => { toast(xp ? `Missão concluída: +${xp} EXP` : 'Missão concluída · anotada no Diário'); if (ups.length) sfx('lvl'); }, 2000); } }
+  const m = principal(), t = m ? textoM(m) : '', sds = SECUNDARIAS.filter(q => q.ativa() && !q.ok()), sd = sds.find(q => q.aqui?.()) || sds.at(-1), ts = sd ? sd.t() : '';
   if (IDIOMA.pt($('qtx')) !== t) setQuest(t);
   if (IDIOMA.pt($('qsd')) !== ts) setSide(ts);
   $('qtx').parentElement.style.display = t ? '' : 'none'; $('qsdr').style.display = ts ? '' : 'none'; $('quest').style.display = t || ts ? '' : 'none';
@@ -1464,7 +1466,7 @@ function render(dt) {
   updCam(); g.fillStyle = '#0b0807'; g.fillRect(0, 0, W, H); g.save(); g.translate(-cam.x, -cam.y);
   g.drawImage(room.bg, 0, 0);
   const list = room.props.map(p => ({ y: p.y, f: () => { if (p.cv) g.drawImage(p.cv, p.cx, p.cy); if (p.a) p.a(g); } }));
-  for (const k in NPC) { const n = NPC[k]; if (n.room === P.room) list.push({ y: n.y, f: () => drawNPC(g, n) }); }
+  for (const k in NPC) { const n = NPC[k]; if (n.room === P.room) list.push({ y: n.y, f: () => { drawNPC(g, n); marcaPedido(g, n); } }); }
   list.push({ y: P.y, f: () => drawKael(g) }); for (const f of FOL) list.push(naFila(f)); chamasNaFila(list); listaImpactos(list);
   list.sort((a, b) => a.y - b.y).forEach(e => e.f());
   drawLights(g, dt); brilhoDaTela(.2 + DN.d * .08); desenhaGuia(g);
@@ -2637,7 +2639,7 @@ function renderVila(dt) {
   for (const p of V.props) if (vis(p.b)) list.push({ y: p.y, f: () => { const hb = p.hb, fade = hb && P.y < p.y && P.x > hb[0] && P.x < hb[1] && P.y > hb[2]; if (fade) g.globalAlpha = .45; if (tapaLuta(p.y, ...p.b)) g.globalAlpha = .3; if (p.cv) g.drawImage(p.cv, p.cx, p.cy); if (p.a) p.a(g); g.globalAlpha = 1; } });
   for (const t of TREES) if (t.x > cx - 60 && t.x < cx + W + 60 && t.y + t.top < cy + H && t.y > cy - 10) list.push({ y: t.y, f: () => drawTree(g, t) });
   for (const b of BIRDS) if (b.z < 1 && b.st === 'g') list.push({ y: b.y, f: () => drawBird(g, b) });
-  for (const k in NPC) { const n = NPC[k]; if (n.room === P.room && !n.hidden) list.push({ y: n.y, f: () => drawNPC(g, n) }); }
+  for (const k in NPC) { const n = NPC[k]; if (n.room === P.room && !n.hidden) list.push({ y: n.y, f: () => { drawNPC(g, n); marcaPedido(g, n); } }); }
   for (const a of AG) if (!a.hidden && a.x > cx - 30 && a.x < cx + W + 30 && a.y > cy - 10 && a.y < cy + H + 60) list.push({ y: a.y, f: () => drawAgent(g, a) });
   if (BT && !SO_CENA) for (const u of BT.units) list.push({ y: u.y, f: () => drawUnit(g, u) });
   if (!BT) for (const f of FAUNA) list.push({ y: f.y, f: () => desenhaBicho(g, f) });
@@ -3465,7 +3467,7 @@ const ESTADOS = {
   veneno: { nome: 'Veneno', s: '●', c: '#c07af0', ruim: 1 }, queima: { nome: 'Queimadura', s: '♦', c: '#ff7038', ruim: 1 }, lento: { nome: 'Lentidão', s: '«', c: '#9ab8c8', ruim: 1 }, cego: { nome: 'Cegueira', s: '○', c: '#c8c8d8', ruim: 1 }, tonto: { nome: 'Atordoado', s: '✕', c: '#ffe070', ruim: 1 },
 };
 const ehChefe = u => u.k === 'guardiao' || u.k === 'anciao' || u.k === 'senhor';
-const veloz = u => u.m.vel * (u.est?.pressa ? 1.4 : 1) * (u.est?.lento ? .7 : 1);
+const veloz = u => (u.m.vel + (u.side === 'p' ? bonus(u.id, 'vel') : 0)) * (u.est?.pressa ? 1.4 : 1) * (u.est?.lento ? .7 : 1);
 const marcas = u => u.ko || !u.est ? '' : Object.keys(u.est).map(k => `<i class="est" style="color:${ESTADOS[k].c}" title="${ESTADOS[k].nome}">${ESTADOS[k].s}</i>`).join('');
 function poeEstado(t, k, n = 3) { // quem se defende não pega efeito ruim; chefe nunca fica atordoado
   const E = ESTADOS[k]; if (!BT || t.ko || t.m.pv <= 0) return; if (E.ruim && (t.buf.def || t.buf.guard)) return; if (k === 'tonto' && ehChefe(t)) return fxNum({ ...t, y: t.y - 12 }, 'Imune', '#c8d8e0', '');
@@ -3765,6 +3767,9 @@ function desenhaGuardiao(x, X, Y, o = {}) {
   x.restore();
 }
 // ----- fim -----
+function ganhaExp(gain, ups = []) { // batalhas e missões passam por aqui; devolve os golpes que se abriram
+  const novos = []; for (const m of PARTY) { m.exp += gain; while (m.exp >= m.expNext) { m.exp -= m.expNext; m.nv++; m.expNext = xpNivel(m.nv); m.pvMax += m.id === 'bram' ? 7 : 5; m.pmMax += m.id === 'lira' ? 4 : 2; m.atq += 1; m.mag += m.id === 'lira' ? 2 : 1; m.def += 1; m.pv = m.pvMax; m.pm = m.pmMax; ups.push(m.nome); novos.push(...novidades(m)); } } return novos;
+}
 async function victory() {
   BT.state = 'end'; renderMenu(); bMsg('Vitória!'); sfx('win'); BT.vitoria = BT.time;
   for (const u of alive('p')) hop(u, 8, .35);
@@ -3777,7 +3782,7 @@ async function victory() {
   }
   const gain = Math.round(BT.units.filter(u => u.side === 'e' && !u.fugiu).reduce((s, u) => s + u.m.exp, 0) * (1 + premio.reduce((s, p) => s + p[1], 0) / 100)) * dobro;
   if (dobro > 1) flags.xp.n--;
-  const novos = []; for (const m of PARTY) { if (m.pv <= 0) m.pv = 1; m.pv = Math.min(m.pvMax, m.pv + Math.round(m.pvMax * .3)); m.pm = Math.min(m.pmMax, m.pm + Math.round(m.pmMax * .4)); m.exp += gain; while (m.exp >= m.expNext) { m.exp -= m.expNext; m.nv++; m.expNext = xpNivel(m.nv); m.pvMax += m.id === 'bram' ? 7 : 5; m.pmMax += m.id === 'lira' ? 4 : 2; m.atq += 1; m.mag += m.id === 'lira' ? 2 : 1; m.def += 1; m.pv = m.pvMax; m.pm = m.pmMax; ups.push(m.nome); novos.push(...novidades(m)); } }
+  for (const m of PARTY) { if (m.pv <= 0) m.pv = 1; m.pv = Math.min(m.pvMax, m.pv + Math.round(m.pvMax * .3)); m.pm = Math.min(m.pmMax, m.pm + Math.round(m.pmMax * .4)); } const novos = ganhaExp(gain, ups);
   updParty(); renderBattleHUD();
   const exp = `+${gain} EXP` + (dobro > 1 ? ` (x${dobro}, faltam ${flags.xp.n})` : '');
   if (ups.length) mostraNivel(exp, PARTY.filter(m => ups.includes(m.nome))); else bMsg(exp); if (gain && premio.length) { const l = no('small', 'premio'); for (const [a, b] of premio) { const i = no('span'); i.append(no('span', '', a), ` +${b}%`); l.append(i); } $('bMsg').append(l); }
@@ -4133,8 +4138,14 @@ const ITEMS = {
   clava: { nome: 'Clava de Carvalho', slot: 'arma', quem: ['bram'], atq: 5, def: 1, desc: 'Um tronco com cabo, cintado de metal.' },
   escudocasca: { nome: 'Escudo de Casca', slot: 'escudo', quem: ['kael'], def: 4, desc: 'Casca de besouro polida. Leve e teimosa.' },
   amuleto: { nome: 'Amuleto de Lume', slot: 'acess', quem: ['kael', 'lira', 'bram'], mag: 2, def: 2, desc: 'Uma flor-de-lume presa em vidro. Não apaga.' },
+  // só das missões dos moradores. São peças pequenas: acessório não aparece no sprite
+  cordaogude: { nome: 'Cordão de Gude', slot: 'acess', quem: ['kael', 'lira', 'bram'], vel: 2, def: 1, desc: 'As cinco bolinhas do Pipo num cordão. Quem usa não fica parado.' },
+  brochecoruja: { nome: 'Broche de Coruja', slot: 'acess', quem: ['kael', 'lira', 'bram'], mag: 3, def: 1, vel: 1, desc: 'Feito pela dona Celeste. Olhar atento, sempre metido onde não deve.' },
+  medalhaforja: { nome: 'Medalha da Forja', slot: 'acess', quem: ['kael', 'bram'], atq: 4, def: 2, desc: 'O pai fez com a sobra do metal do sino. Ainda está morna.' },
+  brocheflores: { nome: 'Broche das Três Flores', slot: 'acess', quem: ['lira'], mag: 5, def: 3, desc: 'Lume, noite e neve no mesmo nó. Nunca murcha.' },
+  sinopico: { nome: 'Sino do Pico', slot: 'acess', quem: ['kael', 'lira', 'bram'], def: 5, atq: 1, mag: 1, desc: 'O sino de guia da Ilse. Quem escuta sabe voltar.' },
 };
-const melhor = (id, s) => [...OWN].filter(i => ITEMS[i].slot === s && ITEMS[i].quem.includes(id)).sort((a, b) => forca(b) - forca(a))[0], forca = i => (ITEMS[i].atq || 0) + (ITEMS[i].def || 0) + (ITEMS[i].mag || 0);
+const melhor = (id, s) => [...OWN].filter(i => ITEMS[i].slot === s && ITEMS[i].quem.includes(id)).sort((a, b) => forca(b) - forca(a))[0], forca = i => (ITEMS[i].atq || 0) + (ITEMS[i].def || 0) + (ITEMS[i].mag || 0) + (ITEMS[i].vel || 0);
 const SLOTS = [['arma', 'Arma'], ['escudo', 'Escudo'], ['acess', 'Acessório']];
 const OWN = new Set(); const EQ = { kael: {}, lira: { arma: 'cajado' }, bram: { arma: 'machadinha' } };
 function giveItem(...ids) { for (const id of ids) OWN.add(id); flags.own = [...OWN]; updEquipBtn(); }
@@ -4407,7 +4418,7 @@ INFO.diario = { aba: 'mochila', nome: 'Diário do Kael', desc: 'Um caderno de ca
 for (const k in INFO) { const o = INFO[k]; o.nome ||= MATS[k]; o.tem ||= () => MAT[k] || 0; o.tira ||= () => { MAT[k]--; if (!MAT[k]) delete MAT[k]; flags.mat = { ...MAT }; }; }
 const ABAS = [['mochila', 'Mochila'], ['equip', 'Equipamentos'], ['golpes', 'Golpes'], ['missao', 'Itens de missão'], ['materiais', 'Materiais']], VAZIO = { mochila: 'A mochila está vazia. Colha plantas nos campos para encher.', missao: 'Nenhum item de missão agora.', materiais: 'Nenhum material ainda. Inimigos e plantas raras deixam materiais.' };
 let invAba = 'mochila', invItem = '', invFoco = '', invDireto = false; // invDireto: aberto pelo atalho, então fecha direto no jogo
-const ICONES_PNG = new Set('espeto brasa fumaca isca polume aurora unguento trovao teia elixir diario mapacampos chifrepedra penagelo nucleo la garra edelvais azulina liquen cristal casca pena presa seiva chifre prata mirtilo dourado espada espadaref cajado cajadoruna machadinha clava escudo escudocasca pingente amuleto erva amora cogumelo pocao tonico runaguardiao pao carne essencia metal runa madeira moeda raiz lume'.split(' '));
+const ICONES_PNG = new Set('cordaogude brochecoruja medalhaforja brocheflores sinopico espeto brasa fumaca isca polume aurora unguento trovao teia elixir diario mapacampos chifrepedra penagelo nucleo la garra edelvais azulina liquen cristal casca pena presa seiva chifre prata mirtilo dourado espada espadaref cajado cajadoruna machadinha clava escudo escudocasca pingente amuleto erva amora cogumelo pocao tonico runaguardiao pao carne essencia metal runa madeira moeda raiz lume'.split(' '));
 const icone = k => ICONES_PNG.has(k) ? `ui/item_${k}.png` : desenhaIcone(k); // desenhos em icones.js
 // ---------- Mapa (M): o que já foi visto aparece; o resto fica coberto ----------
 const LUGARES = [ // [id, nome, x, y] — cada um entra no mapa quando o grupo chega perto
@@ -4549,6 +4560,111 @@ function poeMemorias(so) { // um brilho no chão marca cada lembrança que ainda
     } });
   }
 }
+// ---------- Pedidos dos moradores: missões secundárias com experiência. Pedido novo: uma entrada aqui, com tradução ----------
+// quem: morador; quando: libera; pontos: o que achar [sala, x, y]; leva: materiais a entregar; premio: mat, bag e item (equipamento único)
+// flags.ped[id]: 1 aceito, 2 entregue. flags.achou: pontos já encontrados. Lugares variam de bioma de propósito (Igor, 27/12/2026)
+const k_ = (t, e = 'neutro') => ({ s: 'kael', e, t }), l_ = (t, e = 'neutro') => ({ s: 'lira', e, t }), b_ = (t, e = 'neutro') => ({ s: 'bram', e, t });
+const PEDIDOS = [
+  { id: 'patos', quem: 'ilda', quando: () => flags.trio, t: 'Ache os patos fujões da dona Ilda, na vila', fim: 'Achar os patos da dona Ilda', xp: 40, acao: 'Pegar', pontos: [['vila', 640, 210], ['vila', 1030, 330], ['vila', 1190, 640]], achado: 'O pato grasna, bate as asas e sai correndo na direção do lago.',
+    premio: { bag: { erva: 2 }, mat: { moeda: 8 } }, pede: ['Meu bem, três patos meus sumiram do lago! Não foram longe, eles só andam pela vila.', 'Acha eles pra mim? Um gosta de abóbora, outro de cantinho escondido.'], meio: 'Ainda falta pato no lago. Procura nos cantos, longe das ruas.', volta: ['Os três de volta! Olha a cara de quem não fez nada. Toma, é da minha horta.'], extra: [b_('Um deles me mordeu.', 'triste')] },
+  { id: 'cartas', quem: 'tomas', quando: () => flags.trio, t: 'Entregue as cartas do seu Tomás nas três casas', fim: 'Entregar as cartas do seu Tomás', xp: 40, acao: 'Entregar', porta: 1, pontos: [['vila', 1115, 253], ['vila', 1660, 263], ['vila', 1360, 669]], achado: 'Kael passa a carta por baixo da porta.',
+    premio: { mat: { moeda: 12, isca: 1 } }, pede: ['Kael, essas pernas novas servem pra alguma coisa? Tenho três cartas e um joelho só que presta.', 'Uma pro Tobias, uma pra Tereza e uma pro Joaquim. É só passar por baixo da porta.'], meio: 'Tobias, Tereza e Joaquim. O nome de cada um você já conhece de bater na porta.', volta: ['Todas entregues? No meu tempo eu levava uma semana. Pega isto. Era do meu irmão, que caçava nos Campos.'] },
+  { id: 'sopa', quem: 'hugo', quando: () => flags.treino, t: 'Leve ao seu Hugo os ingredientes da sopa', fim: 'Levar os ingredientes da sopa ao seu Hugo', xp: 70, leva: { carne: 3, cogumelo: 2, amora: 1 },
+    premio: { mat: { espeto: 2, moeda: 10 } }, pede: ['A taverna precisa de uma sopa que levante defunto. Tenho a panela, falta o resto.', 'Carne dos Campos, cogumelo do bosque e uma amora. A amora é segredo, hein?'], meio: 'A panela está quente e vazia. Três carnes, dois cogumelos e uma amora.', volta: ['Isso, sim, é sopa! Leva uns espetos. Quem luta de barriga cheia bate mais forte.'], extra: [b_('Eu provo. Pela ciência.', 'alegre')] },
+  { id: 'gude', quem: 'pipo', quando: () => flags.guardiao, t: 'Ache as bolinhas de gude do Pipo', fim: 'Achar as cinco bolinhas de gude do Pipo', xp: 300, acao: 'Pegar', icone: 'essencia', pontos: [['vila', 350, 690], ['vila', 2420, 566], ['mata', 420, 540], ['mata', 690, 820], ['monte', 320, 760]], achado: 'Uma bolinha de gude azul, com um redemoinho dentro.',
+    premio: { item: 'cordaogude' }, pede: ['Eu tinha cinco bolinhas de gude azuis. Uma gralha roubou TODAS e saiu voando!', 'Uma caiu na vila, uma nos Campos. O resto ela levou pra mata, e uma foi parar lá na montanha. Você vai pra esses lugares, né?'], meio: 'Vila, Campos, duas na mata e uma na montanha. Eu contei as voltas dela!', volta: ['As cinco! Sabe de uma coisa? Fica com elas. Eu amarrei num cordão. Assim nenhuma gralha leva.'], extra: [k_('Pipo... obrigado. De verdade.', 'surpreso')] },
+  { id: 'mascara', quem: 'celeste', quando: () => flags.mata, t: 'Leve penas e essência à dona Celeste', fim: 'Levar penas e essência à dona Celeste', xp: 260, leva: { pena: 3, essencia: 2 },
+    premio: { item: 'brochecoruja' }, pede: ['Quero fazer uma coruja que pareça viva. Pano não resolve. Preciso de penas de coruja-lume, lá da mata.', 'Três penas e duas essências, para o brilho não morrer. Faço uma peça só pra você.'], meio: 'Três penas de coruja-lume e duas essências. As corujas não vão gostar, então vá com cuidado.', volta: ['Que azul! Segura a respiração... pronto. É única, Kael. Não faço outra.'] },
+  { id: 'lingotes', quem: 'doran', quando: () => flags.guardiao && flags.trio, t: 'Ache os lingotes marcados do Doran', fim: 'Achar os lingotes do sino novo', xp: 320, acao: 'Pegar', icone: 'metal', pontos: [['vila', 2145, 352], ['mata', 368, 500], ['mata', 960, 1050], ['monte', 540, 470]], achado: 'Um lingote pesado, com a marca da forja do pai.',
+    premio: { item: 'medalhaforja' }, pede: ['A vila encomendou um sino novo, para tocar quando a névoa descer. O metal vinha pela serra e não chegou.', 'Quatro lingotes com a minha marca. O carroceiro diz que perdeu um nos Campos, dois na mata e um na neve. Se passarem por algum, tragam.'], meio: 'Campos, mata e montanha. São quatro. Não carreguem peso à toa, um de cada vez.', volta: ['Os quatro. Dá pra fundir o sino e ainda sobra um pouco.', 'Com a sobra eu fiz isto. Não é presente. É ferramenta.'], extra: [k_('É presente, pai.', 'alegre')] },
+  { id: 'flores', quem: 'nina', quando: () => noAto1(), t: 'Leve três flores raras à dona Nina', fim: 'Levar flores de três lugares à dona Nina', xp: 480, leva: { lume: 1, prata: 1, edelvais: 1 },
+    premio: { item: 'brocheflores' }, pede: ['Sua mãe me pediu um arranjo que eu nunca consegui fazer. Três flores que não crescem no mesmo lugar.', 'A flor-de-lume, a flor-da-noite da mata e a flor-de-neve da montanha. Você me ajuda a terminar?'], meio: 'Lume, noite e neve. Demore o que precisar. Esse pedido já esperou dez anos.', volta: ['São essas. Iguais às que ela desenhou.', 'Fiz pequeno, para levar no peito. Dá pra Lira. Ela vai saber cuidar.'], extra: [l_('Eu vou. Prometo.', 'triste')] },
+  { id: 'marcos', quem: 'ilse', quando: () => flags.ilseFlor, t: 'Amarre fitas nos marcos da trilha da Ilse', fim: 'Marcar a trilha da montanha', xp: 420, acao: 'Amarrar', fita: 1, pontos: [['monte', 424, 552], ['monte', 246, 872], ['monte', 742, 268]], achado: 'A fita vermelha estala no vento. Agora dá para ver o marco de longe.',
+    premio: { item: 'sinopico', mat: { azulina: 2 } }, pede: ['A neve cobriu meus marcos. Sem eles, quem sobe não acha o caminho de volta.', 'São três pilhas de pedra. Amarrem uma fita em cada uma. A última fica lá em cima, depois da escada.'], meio: 'Pilhas de pedra. Uma perto da entrada, uma no meio da trilha e uma depois da escada.', volta: ['Da janela eu já vejo as três. Há anos eu não via.', 'Fiquem com o meu sino. Se a neve fechar, toquem. Eu escuto.'] },
+];
+const nPed = q => q.leva ? Object.keys(q.leva).filter(k => (MAT[k] || 0) >= q.leva[k]).length : q.pontos.filter((_, i) => flags.achou?.[q.id + i]).length, totPed = q => q.leva ? Object.keys(q.leva).length : q.pontos.length;
+const estadoPed = q => { const e = flags.ped?.[q.id] || 0; return e === 2 ? 'feito' : e ? nPed(q) >= totPed(q) ? 'pronto' : 'aceito' : q.quando() ? 'novo' : ''; };
+for (const q of PEDIDOS) SECUNDARIAS.push({ id: 'ped_' + q.id, ativa: () => flags.ped?.[q.id], ok: () => flags.ped?.[q.id] === 2, xpFala: 1, fim: q.fim, aqui: () => estadoPed(q) === 'aceito' && q.pontos?.some((p, i) => p[0] === P.room && !flags.achou?.[q.id + i]),
+  t: () => estadoPed(q) === 'pronto' ? `Volte e fale com ${CAST[q.quem].nome}` : q.leva ? `${q.t} (${Object.keys(q.leva).map(k => `${MATS[k]} ${Math.min(q.leva[k], MAT[k] || 0)}/${q.leva[k]}`).join(', ')})` : `${q.t} (${nPed(q)}/${totPed(q)})` });
+function falaPedido(quem) { // null: o morador segue com a conversa dele
+  const lista = PEDIDOS.filter(q => q.quem === quem), q = lista.find(q => estadoPed(q) === 'pronto') || lista.find(q => estadoPed(q) === 'novo') || lista.find(q => estadoPed(q) === 'aceito'); if (!q) return null;
+  const f = t => ({ s: quem, e: 'neutro', t }), e = estadoPed(q); if (e === 'aceito') return [f(q.meio)];
+  if (e === 'pronto') return [...q.volta.map(f), ...q.extra || [], { do: () => entregaPedido(q) }];
+  if (flags.pedNao?.[q.id] === hojeN()) return null; // recusou hoje: só pergunta de novo amanhã
+  return [...q.pede.map(f), { choice: ['Pode deixar!', 'Agora não'], then: [[{ do: () => { (flags.ped ||= {})[q.id] = 1; sfx('ok'); toast('Nova missão secundária'); voltaMemorias(); setTimeout(autoSalva, 60); } }, k_('Pode deixar!', 'alegre')], [{ do: () => { (flags.pedNao ||= {})[q.id] = hojeN(); } }, k_('Agora não dá. Eu volto depois.')]] }];
+}
+const hojeN = () => Math.floor((flags.dia || 0) + CLOCK / 1440);
+function entregaPedido(q) {
+  if (flags.ped[q.id] === 2) return; flags.ped[q.id] = 2; const g = [], ups = [], r = q.premio;
+  for (const k in q.leva || {}) { MAT[k] -= q.leva[k]; if (MAT[k] <= 0) delete MAT[k]; }
+  for (const k in r.bag || {}) { BAG[k] = (BAG[k] || 0) + r.bag[k]; g.push(`${r.bag[k]} ${INFO[k].nome}`); }
+  for (const k in r.mat || {}) { MAT[k] = (MAT[k] || 0) + r.mat[k]; g.push(`${r.mat[k]} ${MATS[k]}`); } flags.mat = { ...MAT };
+  if (r.item) { giveItem(r.item); g.push(ITEMS[r.item].nome); }
+  const novos = ganhaExp(q.xp, ups); updParty(); sfx(ups.length ? 'lvl' : 'win');
+  D.q.unshift({ s: 'nar', t: `Missão concluída! O grupo ganhou ${q.xp} EXP.` }, { s: 'nar', t: `Você recebeu: ${g.join(', ')}.` }, ...(r.item ? [{ s: 'nar', t: 'É uma peça única. Equipe pelo Inventário, em Equipamentos.' }] : []), ...(ups.length ? [{ s: 'nar', t: `O grupo subiu para o nível ${HERO.nv}!` }] : []), ...novos.map(t => ({ s: 'nar', t })));
+  setTimeout(autoSalva, 60);
+}
+for (const k of new Set(PEDIDOS.map(q => q.quem))) { const fala = NPC[k].talk; NPC[k].talk = () => (k === 'doran' && flags.casa_pai !== faseCasa() ? null : falaPedido(k)) /* a conversa da história vem antes */ || fala(); }
+function marcaPedido(x, n) { // sinal sobre quem tem pedido novo (!) ou espera a entrega (losango)
+  if (BT || mode !== 'play') return; let e = ''; for (const q of PEDIDOS) if (NPC[q.quem] === n) { const s = estadoPed(q); if (s === 'pronto') { e = s; break; } if (s === 'novo') e = s; } if (!e) return;
+  const X = Math.round(n.x), Y = Math.round(n.y - (n.hopY || 0) - IMG[n.img].height - 7 + Math.sin(t0 * 3) * 1.5); glowW(x, X, Y, 9, '255,214,120', .45);
+  if (e === 'novo') { R(x, '#3a2008', X - 2, Y - 6, 4, 11); R(x, '#ffdf80', X - 1, Y - 5, 2, 6); R(x, '#ffdf80', X - 1, Y + 2, 2, 2); }
+  else for (const [r, c] of [[5, '#3a2008'], [4, '#8af0a0']]) { x.fillStyle = c; poly(x, [[X, Y - r], [X + r, Y], [X, Y + r], [X - r, Y]]); x.fill(); }
+}
+const PED_IM = {}; const imPed = k => { if (!PED_IM[k]) { PED_IM[k] = new Image(); PED_IM[k].src = icone(k); } return PED_IM[k]; };
+function poePedidos(so) {
+  for (const q of PEDIDOS) for (const [i, [sala, X, Y]] of (q.pontos || []).entries()) {
+    if (so ? sala !== so : !rooms[sala]) continue; const id = q.id + i, tem = () => !!flags.achou?.[id], vale = () => flags.ped?.[q.id] === 1 && !tem();
+    const r = q.porta ? [X - 16, Y - 5, 32, 10] : [X - 10, Y - 8, 20, 10], a = { r: [0, 0, 0, 0], t: q.acao, mem: 'ped_' + id, volta: () => { a.r = vale() ? r : [0, 0, 0, 0]; },
+      say: () => !vale() ? [] : [{ do: () => { (flags.achou ||= {})[id] = 1; a.volta(); sfx('colhe'); setTimeout(autoSalva, 60); } }, { s: 'nar', t: q.achado }, ...(nPed(q) + 1 >= totPed(q) ? [k_(`Pronto! Agora é voltar e falar com ${CAST[q.quem].nome}.`, 'alegre')] : [])] };
+    a.volta(); rooms[sala].acts.unshift(a);
+    rooms[sala].props.push({ y: Y + (q.fita ? 1 : 0), b: [X - 20, Y - 46, 42, 52], d: () => {}, a: x => {
+      if (BT) return; const s = Math.sin(t0 * 2 + X);
+      if (q.fita) { if (tem()) { const v = Math.sin(t0 * 4 + X) * 2; x.fillStyle = '#7a1c18'; poly(x, [[X - 7, Y - 33], [X + 7, Y - 34], [X + 7, Y - 30], [X - 7, Y - 29]]); x.fill(); x.fillStyle = '#d8402e'; poly(x, [[X + 5, Y - 34], [X + 18, Y - 36 + v], [X + 16, Y - 32 + v], [X + 5, Y - 30]]); x.fill(); } else if (vale()) glowW(x, X, Y - 14, 18, '255,226,150', .3 + .15 * s); return; }
+      if (!vale()) return; if (q.porta) return glowW(x, X, Y - 16, 16, '255,226,150', .3 + .15 * s);
+      if (q.icone) { const im = imPed(q.icone); soft(x, X, Y, 7, 2, .5); if (im.complete && im.width) { x.imageSmoothingEnabled = true; x.drawImage(im, X - 8, Y - 15, 16, 16); } }
+      else { soft(x, X, Y, 9, 3, .5); const n = quadroDe('pato', [0, 1, 0, 2][(t0 * 1.7 + X) % 4 | 0]) || 'pato'; cen(x, n, X, Y + 1); }
+      glowW(x, X, Y - 7, 13, '255,236,170', .22 + .12 * s);
+    } });
+  }
+}
+// ---------- Quebra-cabeças da vila: quatro, cada um com a pista em outro lugar. flags.puz[id] = resolvido ----------
+const LAMP_ORDEM = [2, 0, 1, 3]; let lampSeq = []; // torta (Rosa), maçã (Abel), máscaras (Celeste), cidra (Hugo): o lampião ao lado de cada barraca
+function premioPuz(id, mat, fala) {
+  (flags.puz ||= {})[id] = 1; const g = []; for (const k in mat) { MAT[k] = (MAT[k] || 0) + mat[k]; g.push(`${mat[k]} ${MATS[k]}`); } flags.mat = { ...MAT }; sfx('win'); setTimeout(autoSalva, 60);
+  const n = Object.keys(flags.puz).length; return [{ s: 'nar', t: fala }, { s: 'nar', t: `Você achou: ${g.join(', ')}.` }, ...(n === 4 ? [l_('Foi o último segredo da vila, eu acho. Quem será que escondeu tudo isso?', 'surpreso'), k_('Alguém que gostava de esperar.')] : [])];
+}
+const nar_ = t => ({ s: 'nar', t });
+function tocaLampiao(i) {
+  if (flags.puz?.lampioes) return [nar_('O lampião guarda uma chama azul, bem no fundo.')]; if (!flags.trio) return [nar_('Um lampião da praça. O vidro está morno.')];
+  if (lampSeq.includes(i)) return [nar_('A chama deste já está azul.')]; lampSeq.push(i);
+  if (LAMP_ORDEM[lampSeq.length - 1] !== i) { lampSeq = []; sfx('miss'); return [nar_('A chama fica azul por um instante e se apaga. Os outros lampiões voltam ao normal.'), ...(flags.puzFonte ? [] : [l_('Parece que tem uma ordem. Deve haver uma pista por aqui.')])]; }
+  sfx('ok'); if (lampSeq.length < 4) return [nar_('A chama fica azul e não se apaga.')];
+  return premioPuz('lampioes', { runa: 1, polume: 2, moeda: 15 }, 'As quatro chamas azuis se acendem juntas. Uma pedra solta desliza na borda da fonte.');
+}
+function giraEspantalho() {
+  if (flags.puz?.espantalho) return [nar_('O espantalho olha para o oeste, satisfeito.')]; const erra = [{ do: () => sfx('miss') }, nar_('Ele gira, range e volta sozinho para o mesmo lugar.')];
+  return [nar_('O espantalho do seu Tobias gira em cima do poste. Para onde virar?'), { choice: ['Para o norte', 'Para o leste', 'Para o sul', 'Para o oeste'], then: [erra, erra, erra, [{ do: () => D.q.unshift(...premioPuz('espantalho', { espeto: 2, metal: 2, moeda: 10 }, 'O poste faz um estalo. Do chapéu de palha cai um embrulho amarrado com barbante.')) }]] }];
+}
+function usaPoco() {
+  if (flags.puz?.poco) return [nar_('O balde está vazio. A corda ainda balança.')]; const erra = t => [{ do: () => sfx('miss') }, nar_(t)];
+  return [k_('O poço da vila. A água é tão gelada que dói o dente.'), nar_('Dá para descer o balde. Quantas voltas na manivela?'), { choice: ['Três voltas', 'Cinco voltas', 'Sete voltas', 'Deixar quieto'], then: [erra('O balde nem chega à água.'), [{ do: () => D.q.unshift(...premioPuz('poco', { aurora: 1, prata: 1, moeda: 10 }, 'O balde para num nicho da parede. Quando sobe, traz uma caixinha seca.')) }], erra('O balde sobe cheio de água. Só água.'), []] }];
+}
+function bateBarril() {
+  if (flags.puz?.barris) return [nar_('Um dos barris está aberto e vazio.')]; const oco = flags.puzOco ||= 1 + (Math.random() * 3 | 0), nomes = ['Barril da esquerda', 'Barril do meio', 'Barril da direita'];
+  const bate = i => [{ do: () => sfx('hit') }, nar_(i === oco ? 'Toc, toc. O som é oco e alguma coisa chacoalha.' : 'Tum. O som é cheio e pesado.')], abre = i => i === oco ? [{ do: () => D.q.unshift(...premioPuz('barris', { fumaca: 2, isca: 1, tonico: 1 }, 'O fundo falso se solta. Tem um saquinho escondido lá dentro.')) }] : [{ do: () => sfx('miss') }, nar_('Vinagre. O cheiro gruda na roupa.'), b_('Ninguém me conta nada, mas eu avisei.', 'triste')];
+  return [nar_('Três barris atrás da cerca viva. Quem os deixou aqui não queria que fossem vistos.'), { choice: ['Bater para ouvir', 'Abrir um', 'Deixar quieto'], then: [[{ choice: nomes, then: [bate(1), bate(2), bate(3)] }], [{ choice: nomes, then: [abre(1), abre(2), abre(3)] }], []] }];
+}
+function poePuzzles() {
+  const v = rooms.vila, troca = (x, y, say, t) => { const a = v.acts.find(a => a.r[0] === x && a.r[1] === y); if (a) { const antes = a.say; a.say = () => say(antes); if (t) a.t = t; } };
+  LAMPS.forEach(([X, Y], i) => { v.acts.push({ r: [X - 6, Y - 6, 12, 9], t: 'Tocar', say: () => tocaLampiao(i) });
+    v.props.push({ y: Y + 1, b: [X - 20, Y - 66, 40, 70], d: () => {}, a: x => { if (flags.puz?.lampioes || lampSeq.includes(i)) glowW(x, X, Y - 45, 15 + Math.sin(t0 * 5 + i), '90,190,255', .85); } }); });
+  troca(FX - 40, FY + 10, antes => flags.trio && !flags.puz?.lampioes ? [nar_('Há versos gravados na borda da fonte: "Primeiro a torta esfria. Depois a maçã brilha. A máscara ri. A cidra fecha a festa."'), { do: () => { flags.puzFonte = 1; } }, l_('São as barracas da praça. E tem um lampião do lado de cada uma.', 'surpreso')] : antes());
+  troca(1100, 600, antes => flags.trio ? giraEspantalho() : antes()); troca(1454, 408, antes => flags.trio ? usaPoco() : antes());
+  troca(1099, 248, antes => [...antes(), ...(flags.trio && !flags.puz?.espantalho ? [nar_('Um bilhete pregado na porta: "Desde a tempestade, meu espantalho olha para o lado errado. Ele sempre vigiou o pôr do sol."')] : [])]);
+  v.acts.push({ r: [1300, 432, 26, 10], t: 'Examinar', say: () => [nar_('Um banco de madeira. Alguém riscou com um canivete: "O poço devolve o que se perde, em cinco voltas."')] });
+  v.acts.push({ r: [702, 230, 38, 12], t: 'Examinar', say: () => flags.trio ? bateBarril() : [nar_('Barris escondidos atrás da cerca viva.')] });
+}
 function voltaMemorias() { for (const k in rooms) for (const a of rooms[k].acts) if (a.volta) a.volta(); } // depois de carregar um jogo
 function htmlMemorias() {
   const l = Object.entries(MEMORIAS), v = flags.visto || {}, gs = [...new Set(l.map(e => e[1].g))].map(g => {
@@ -4584,8 +4700,9 @@ function renderDiario() {
   anotaVistos(); const cat = DIARIO.find(c => c[0] === diario) || DIARIO[0], conta = c => c[0] === 'missoes' ? (flags.feitas || []).length : `${c[2]().filter(k => flags.visto[k]).length}/${c[2]().length}`;
   $('invGrade').innerHTML = DIARIO.map(c => `<button data-cat="${c[0]}" data-k="cat:${c[0]}" class="${c === cat ? 'on' : ''}"><span>${c[1]}</span><em>${conta(c)}</em></button>`).join('') + '<button data-cat="" data-k="cat:"><span>‹ Voltar à mochila</span></button>';
   if (cat[0] === 'missoes') {
+    const abertas = SECUNDARIAS.filter(m => m.ativa() && !m.ok()), emAberto = abertas.length ? `<u>Em andamento</u><ul>${abertas.map(m => `<li><i>◆</i><div><b>${textoM(m)}</b><span>${m.xp ? `+${m.xp} EXP` : ''}</span></div></li>`).join('')}</ul>` : '';
     const bloco = (nome, lista) => { const l = lista.filter(m => flags.feitas?.includes(m.id)); return l.length ? `<u>${nome}</u><ul>${l.map(m => `<li class="feita"><i>✓</i><div><b>${m.fim || textoM(m)}</b><span>Concluída</span></div></li>`).join('')}</ul>` : ''; };
-    $('invDet').innerHTML = bloco('Principais', MISSOES) + bloco('Secundárias', SECUNDARIAS) || '<u>Missões</u><p>Nenhuma missão concluída ainda.</p>'; return;
+    $('invDet').innerHTML = emAberto + bloco('Principais', MISSOES) + bloco('Secundárias', SECUNDARIAS) || '<u>Missões</u><p>Nenhuma missão concluída ainda.</p>'; return;
   }
   if (cat[0] === 'memorias') return $('invDet').innerHTML = htmlMemorias();
   const l = cat[2]().filter(k => flags.visto[k]);
@@ -4684,7 +4801,7 @@ function renderEquip() {
   const fake = { side: 'p', id: eqWho, m };
   $('eqTabs').innerHTML = members.map(id => `<button data-w="${id}" data-k="w:${id}" class="${id === eqWho ? 'on' : ''}"><img src="${portraitSrc(id, 'neutro')}">${PARTY.find(p => p.id === id).nome}</button>`).join('') + '<button data-set="1" data-k="set" class="sug">✦ Set sugerido</button>';
   $('eqSlots').innerHTML = SLOTS.map(([s, nm]) => { const it = ITEMS[e[s]], opts = [...OWN].filter(i => ITEMS[i].slot === s && ITEMS[i].quem.includes(eqWho)); return `<button data-s="${s}" data-k="s:${s}" class="${opts.length ? '' : 'off'}">${it ? `<img src="${icone(e[s])}" alt="">` : '<i></i>'}<u>${nm}</u><b>${it ? it.nome : '— vazio —'}</b><small>${it ? it.desc : opts.length ? tecla('Toque', 'Aperte Espaço') + ' para equipar.' : 'Nenhum item ainda.'}</small></button>`; }).join('');
-  $('eqStats').innerHTML = [['atq', 'Ataque'], ['def', 'Defesa'], ['mag', 'Magia']].map(([k, nm]) => { const b = bonus(eqWho, k); return `<div><span>${nm}</span><b>${m[k] + b}</b>${b ? `<em>+${b}</em>` : ''}</div>`; }).join('') + `<div><span>PV</span><b>${m.pv}/${m.pvMax}</b></div><div><span>PM</span><b>${m.pm}/${m.pmMax}</b></div>`;
+  $('eqStats').innerHTML = [['atq', 'Ataque'], ['def', 'Defesa'], ['mag', 'Magia'], ['vel', 'Velocidade']].map(([k, nm]) => { const b = bonus(eqWho, k); return `<div><span>${nm}</span><b>${m[k] + b}</b>${b ? `<em>+${b}</em>` : ''}</div>`; }).join('') + `<div><span>PV</span><b>${m.pv}/${m.pvMax}</b></div><div><span>PM</span><b>${m.pm}/${m.pmMax}</b></div>`;
   const [c, x] = mkHD(40, 56); const im = IMG[m.img]; drawGear(x, eqWho, 20, 52, 'down', false, 'back'); x.drawImage(im, 0, 0, 40, im.height / 6, 0, 52 - im.height / 6 + 2, 40, im.height / 6); drawGear(x, eqWho, 20, 52, 'down', false, 'front');
   $('eqPrev').src = c.toDataURL();
 }
@@ -4799,7 +4916,7 @@ let lojaSel = 0;
 const etapaAberta = { 1: () => 1, 2: () => flags.runaVista, 3: () => flags.mata, 4: () => flags.monte }, receitas = () => RECEITAS.filter(r => etapaAberta[r.etapa]()), podeFazer = r => Object.entries(r.usa).every(([k, n]) => (MAT[k] || 0) >= n);
 function abreLoja() { if (mode !== 'play') return; togglePause(true); $('pause').classList.remove('on'); $('loja').classList.add('on'); lojaSel = 0; renderLoja(); }
 function fechaLoja() { togglePause(false); sfx('ok'); autoSalva(); }
-const NOMES_AT = { atq: 'Ataque', def: 'Defesa', mag: 'Magia' }, dono = id => Object.keys(EQ).find(k => Object.values(EQ[k]).includes(id));
+const NOMES_AT = { atq: 'Ataque', def: 'Defesa', mag: 'Magia', vel: 'Velocidade' }, dono = id => Object.keys(EQ).find(k => Object.values(EQ[k]).includes(id));
 function renderLoja() {
   const l = receitas(), r = l[lojaSel], it = ITEMS[r.id], tem = it && OWN.has(r.id), usando = tem && dono(r.id), q = PARTY.find(p => p.id === it?.quem[0]);
   $('lojaMo').innerHTML = `<img src="${icone('moeda')}" alt="Moedas">${MAT.moeda || 0}`;
@@ -5023,7 +5140,7 @@ function renderMata(dt) {
   for (const p of V.props) if (vis(p.b)) list.push({ y: p.y, f: () => { if (tapaLuta(p.y, ...p.b)) g.globalAlpha = .3; p.a(g); g.globalAlpha = 1; } });
   for (const p of PONTOS) if (p.sala === P.room && p.x > cx - 20 && p.x < cx + W + 20) list.push({ y: p.y, f: () => { if (tapaLuta(p.y, p.x - 14, p.y - 30, 28, 30)) g.globalAlpha = .3; drawPlanta(g, p); g.globalAlpha = 1; } });
   if (BT) { if (!SO_CENA) for (const u of BT.units) list.push({ y: u.y, f: () => drawUnit(g, u) }); }
-  else { for (const k of V.npcs) { const n = NPC[k]; list.push({ y: n.y, f: () => drawNPC(g, n) }); } list.push({ y: P.y, f: () => drawKael(g) }); for (const f of FOL) list.push(naFila(f)); for (const f of FAUNA) list.push({ y: f.y, f: () => desenhaBicho(g, f) }); }
+  else { for (const k of V.npcs) { const n = NPC[k]; list.push({ y: n.y, f: () => { drawNPC(g, n); marcaPedido(g, n); } }); } list.push({ y: P.y, f: () => drawKael(g) }); for (const f of FOL) list.push(naFila(f)); for (const f of FAUNA) list.push({ y: f.y, f: () => desenhaBicho(g, f) }); }
   const A = AREAS[P.room];
   if (TGS) for (const [row] of A.tgr) if (row > cy - 6 && row < cy + H + 26) list.push({ y: row + 4.9, f: () => drawTallRow(g, row, cx, A.tgr) });
   if (!SO_CENA) listaImpactos(list);
@@ -5409,7 +5526,7 @@ function desempacota(s) {
   for (const m of PARTY) for (const n of NUMS) if (Number.isFinite(s.grupo[m.id]?.[n])) m[n] = s.grupo[m.id][n];
   for (const m of PARTY) { const q = xpNivel(m.nv); if (m.expNext !== q) { m.exp = Math.min(q - 1, Math.round(m.exp / m.expNext * q)); m.expNext = q; } } // jogos salvos com a escala antiga: mantém a parte do nível já andada
   const sol = rooms.vila.solid; BUSH.forEach((b, i) => { const c = (s.cortados || []).includes(i), j = sol.indexOf(b.sol); b.cut = c ? 1 : 0; b.hp = undefined; if (c && j >= 0) sol.splice(j, 1); if (!c && j < 0) sol.push(b.sol); });
-  D = null; $('dlg').style.display = $('ch').style.display = 'none'; document.body.classList.remove('talk', 'cenaAlta', 'ato'); $('cena').classList.remove('on'); document.body.classList.remove('ilustra'); FA.swing = 0; FA.guard = false; ESPOROS.length = 0; voltaMemorias(); LUZ = flags.luz ? 1 : 0; encAcc = -40;
+  D = null; $('dlg').style.display = $('ch').style.display = 'none'; document.body.classList.remove('talk', 'cenaAlta', 'ato'); $('cena').classList.remove('on'); document.body.classList.remove('ilustra'); FA.swing = 0; FA.guard = false; ESPOROS.length = 0; voltaMemorias(); LUZ = flags.luz ? 1 : 0; encAcc = -40; lampSeq = [];
   CLOCK = Number.isFinite(s.clock) ? s.clock : 480; for (const k of ['lira', 'bram']) if (NPC[k]) NPC[k].hidden = !!flags.trio; FOL.length = TRAIL.length = 0; ZONE = null;
   setRoom(s.room, [s.x, s.y]); P.dir = ['up', 'down', 'side'].includes(s.dir) ? s.dir : 'down'; P.flip = !!s.flip; P.dg = 0; P.moving = false; if (flags.trio) joinParty();
   if (hit(P.x, P.y)) busca: for (let d = 4; d < 90; d += 4) for (let a = 0; a < 6.28; a += .39) { const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d; if (!hit(x, y)) { P.x = x; P.y = y; break busca; } }
@@ -5684,7 +5801,7 @@ window.JOGO = {
   }
   await Promise.all(TEX_NOMES.split(' ').map(async n => { TEX[n] = await load('sprites_arte/tex_' + n + '.jpg'); }));
   buildCima(); buildBaixo(); cacheProps(rooms.cima); cacheProps(rooms.baixo); for (const q of [rooms.cima, rooms.baixo]) buildLight(q);
-  buildTuftSprites(); buildVila(); cacheProps(rooms.vila); poeMemorias(); initLife(); initAgents(); calcDN(); updParty();
+  buildTuftSprites(); buildVila(); cacheProps(rooms.vila); poeMemorias(); poePedidos(); poePuzzles(); initLife(); initAgents(); calcDN(); updParty();
   for (let i = 0; i < 40; i++) dust.push({ x: 160 + Math.random() * 220, y: 90 + Math.random() * 160, vy: 2 + Math.random() * 4, ph: Math.random() * 7 });
   const hot = window.claude?.hot, sv = hot?.data;
   setRoom('cima'); P.dir = 'down';
