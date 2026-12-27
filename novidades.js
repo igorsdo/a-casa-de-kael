@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27a',
+    pt: ['Armas do Bram', 'A Clava de Carvalho ganhou o desenho novo também quando o Bram anda com ela nas costas.', 'Na batalha, o Bram mostra o machado do nível atual em todos os golpes e poses.'],
+    en: ["Bram's weapons", 'The Oak Club now has its new look when Bram walks with it on his back too.', 'In battle, Bram shows the axe of his current level in every attack and pose.'],
+    es: ['Armas de Bram', 'El Garrote de Roble ahora también tiene el diseño nuevo cuando Bram camina con él a la espalda.', 'En la batalla, Bram muestra el hacha de su nivel actual en todos los golpes y poses.'] },
   { d: '2026-12-26f',
     pt: ['Noite na vila', 'As janelas acesas agora brilham só no vidro, com a luz se espalhando de leve pela parede e pelo chão.', 'À noite, portas e janelas de madeira ficam fechadas. Quem tem vidro deixa uma luz acesa até o amanhecer.', 'Na batalha, o aviso dos golpes virou uma plaquinha embaixo da tela e não cobre mais heróis e inimigos.', 'No celular, o quadro de ataques fica no centro, e a descrição e o custo do golpe aparecem acima dele, longe dos dedos.', 'A subida de nível ganhou um quadro próprio no lugar do quadro de ataques, com os heróis e o novo nível.'],
     en: ['Night in the village', 'Lit windows now glow only through the glass, with light spilling softly onto the wall and the ground.', 'At night, doors and wooden shutters stay closed. Glass windows keep a light on until dawn.', 'In battle, the move announcement is now a small plate at the bottom of the screen and no longer covers heroes and enemies.', 'On phones, the attack panel is centred, and the description and cost of each move appear above it, away from your fingers.', 'Levelling up now has its own panel in place of the attack panel, showing the heroes and their new level.'],
