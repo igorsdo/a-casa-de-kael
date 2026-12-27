@@ -950,6 +950,7 @@ $('quest').addEventListener('pointerdown', e => { e.preventDefault(); e.stopProp
 function setRoom(id, at, face) {
   if (falta_(id)) return carrega(id).then(() => setRoom(id, at, face), semRede);
   if (id === 'monte' && at && at[1] > ENCOSTA.y - 54 && at[1] < ENCOSTA.y + 6 && Math.abs(at[0] - ENCOSTA.x) > ENCOSTA.vao - 8) at = [at[0], ENCOSTA.y + 12]; // jogo salvo de antes da encosta
+  if (id === 'monte' && at && at[0] < MACICO.x + 48 && at[1] > ENCOSTA.y - 6 && at[1] < MACICO.y + 6) at = [Math.max(at[0], 160), 530]; // e de antes do maciço da caverna
   if (AREAS[id] !== AREAS[P.room]) FAUNA.length = 0;
   room = rooms[id]; P.room = id; if (AREAS[id]) arrumaRota(id); if (id === 'vila') arrumaMundo(); if (at) { P.x = at[0]; P.y = at[1]; } if (face) { P.dir = face === 'left' ? 'side' : face; P.flip = face === 'left'; P.dg = 0; }
   if (AREAS[id]) solta();
@@ -4990,6 +4991,11 @@ function noChao(n, alto, pe) {
 function preparaMonte() {
   noChao('m_pico', .2, [['m_neve', .2, .36], ['m_pedras', .5, .3], ['m_neve', .8, .38]]);
   noChao('m_paredao', .12, [['m_neve', .14, .3], ['m_neve', .86, .3]]);
+  // a boca da caverna perde as bordas dos lados, para emendar no maciço
+  refaz('m_caverna', (x, im, W, H) => {
+    x.drawImage(im, 0, 0, W, H); x.globalCompositeOperation = 'destination-in';
+    const g0 = x.createLinearGradient(0, 0, W, 0); [[0, 0], [.03, 0], [.15, 1], [.85, 1], [.97, 0], [1, 0]].forEach(([p, a]) => g0.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g0; x.fillRect(0, 0, W, H);
+  });
   // o mastro: só o poste e o pé de neve, sem cordões nem bandeirinhas
   refaz('m_bandeiras', (x, im, W, H) => {
     x.beginPath(); [[21, 0], [55, 0], [58, 62], [82, 245], [140, 258], [140, 280], [0, 280], [0, 258], [52, 245], [30, 68], [27, 62], [26, 30], [21, 22]].forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a * W / 250, b * H / 280));
@@ -5023,6 +5029,7 @@ function buildMonte() {
     let tapa = false; for (let yy = Y - H + 12; yy < Y - 8 && !tapa; yy += 14) for (const dx of [-W2, 0, W2]) if (naTrilha(X + dx, yy, -6, A)) { tapa = true; break; }
     if (tapa) { n = ['m_neve', 'm_arbusto', 'm_pedras', 'm_rocha'][(r() * 4) | 0]; s = n === 'm_rocha' ? .55 : .9 + r() * .4; }
     if (Y > ENCOSTA.y - 70 && Y < ENCOSTA.y + 62) continue; // o pé e o alto da encosta ficam limpos
+    if (X < MACICO.x + 60 && Y > ENCOSTA.y && Y < MACICO.y + 6) continue; // lugar do maciço da caverna
     apoio(solidE, n, X, Y, s);
     (aoAlcance(n, X, Y, s, A) ? perto : fundo).push([n, X, Y, s, tapa]);
   }
@@ -5032,9 +5039,10 @@ function buildMonte() {
   for (let i = 0; i < perto.length; i++) for (let j = fundo.length - 1; j >= 0; j--) if (atras(perto[i], fundo[j])) perto.push(...fundo.splice(j, 1)); // a peça da frente passa a ser ordenada junto
   for (const [n, X, Y, s, tapa] of perto) { sombra(X, Y, tapa ? 22 : 44); poe(n, X, Y, s); }
   const piso = ([, , Y]) => Y < ENCOSTA.y, pinta = ([n, X, Y, s]) => { sombra(X, Y, 42); cen(x, n, X, Y, CEN[n].width * s, CEN[n].height * s); };
-  fundo.filter(piso).forEach(pinta); paintEncosta(x, bola); fundo.filter(f => !piso(f)).forEach(pinta);
+  fundo.filter(piso).forEach(pinta); paintEncosta(x, bola); paintMacico(x, bola); fundo.filter(f => !piso(f)).forEach(pinta);
   const peca = (n, X, Y, sw, sh, s = 1) => { sombra(X, Y, CEN[n].width * s * .55); poe(n, X, Y, s); if (sw) solid.push([X - sw / 2, Y - sh, sw, sh]); };
-  peca('m_caverna', 140, 494, 52, 16); peca('m_cabana', 1040, 660, 76, 24); peca('m_runa', 236, 472, 24, 10);
+  solid.push([0, ENCOSTA.y - 4, MACICO.quina, MACICO.y - ENCOSTA.y + 4], [MACICO.quina, ENCOSTA.y - 4, MACICO.x - MACICO.quina + 42, MACICO.fundo - ENCOSTA.y + 4]);
+  peca('m_cabana', 1040, 660, 76, 24); peca('m_runa', 236, 472, 24, 10);
   peca('m_marco', 250, 872, 16, 8); peca('m_marco', 424, 540, 16, 8); peca('m_marco', 742, 262, 16, 8);
   peca('m_bandeiras', 476, 424, 8, 6); peca('m_bandeiras', 884, 274, 8, 6); peca('m_aguia', 408, 146, 30, 10);
   peca('m_cristal', 806, 156, 22, 8); peca('m_cristais', 396, 206, 28, 8);
@@ -5070,6 +5078,25 @@ function paintEncosta(x, bola) {
   for (let i = 0, cx = ex - 74; cx > -50; i++, cx -= 74) bloco(cx, i);
   for (let i = 1, cx = ex + 74; cx < MONTE.w + 50; i++, cx += 74) bloco(cx, i);
   const e = CEN.m_escada; if (e) x.drawImage(e, ex - 46, y - 60, 92, 66);
+}
+// a caverna se abre num maciço que vem da beira do mapa e encosta no paredão de cima
+const MACICO = { x: 350, y: 494, quina: 214, fundo: 467 }; // fim à direita, pé na frente da caverna, onde a parede recua e o pé depois disso
+function paintMacico(x, bola) {
+  const { x: fim, y, quina, fundo } = MACICO, r = rng(77), p = CEN.m_paredao; if (!p || !CEN.m_caverna) return;
+  const poe = (n, X, Y, s, vira) => { const i = CEN[n]; if (!i) return; x.save(); if (vira) { x.translate(X * 2, 0); x.scale(-1, 1); } cen(x, n, X, Y, i.width * s, i.height * s); x.restore(); };
+  // o alto: neve funda, a montanha onde a caverna entra e uns pinheiros
+  for (let X = -10; X < fim + 20; X += 16) for (let Y = ENCOSTA.y + 14; Y < fundo - 60; Y += 13) bola(X + r() * 10, Y + r() * 6, 24 + r() * 14, 10 + r() * 5, r() < .7 ? '226,236,252' : '150,168,198', .5);
+  poe('m_pinheiro', 226, 396, .62); poe('m_pinheiro', 318, 398, .68, 1); poe('m_rocha', 272, 398, .6);
+  poe('m_pico', 26, 424, .8, 1); poe('m_pico', 138, 420, .82);
+  // a parede: primeiro o trecho recuado, depois o da frente
+  for (let X = quina; X < fim + 20; X += 40) bola(X, fundo + 2, 30, 11, '10,18,34', .5);
+  poe('m_paredao', fim - 50, fundo, 1.04); poe('m_paredao', quina + 40, fundo + 1, 1.06, 1);
+  for (let X = -10; X < quina; X += 36) bola(X, y + 1, 30, 11, '10,18,34', .5);
+  poe('m_paredao', 30, y, 1.1); poe('m_paredao', quina - 62, y, 1.1, 1);
+  poe('m_caverna', 140, y + 2, 1.04);
+  // pedras e neve nas emendas, e um pico fechando a ponta
+  poe('m_rocha', quina - 4, y + 1, .56); poe('m_neve', quina + 12, y + 3, .5); poe('m_rocha', 70, y + 3, .7); poe('m_neve', 44, y + 6, .7);
+  bola(fim + 18, fundo + 8, 74, 16, '10,18,34', .45); poe('m_pico', fim + 16, fundo + 8, .72);
 }
 // cada rota de trilha tem o seu chão, capim, protetor, lutas e retorno da derrota
 const AREAS = {
