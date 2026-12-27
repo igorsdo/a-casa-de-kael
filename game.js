@@ -1152,7 +1152,7 @@ for (const [id, fn] of [['bA', () => pressA()], ['bB', () => { if (mode === 'bat
 // toque na tela (fora dos controles) também avança diálogo e começa
 for (const id of ['wrap', 'dlg']) $(id).addEventListener('pointerdown', () => { if ((mode === 'title' && !opcoesTitulo().length) || (mode === 'dlg' && !D?.choice)) pressA(); });
 // sem o A na luta em toque, o combo sai com um toque em qualquer ponto da tela (inclusive sobre os painéis)
-addEventListener('pointerdown', () => { if (mode === 'battle' && BT && BT.comboWin) battleA(); }, true);
+addEventListener('pointerdown', () => { if (mode === 'battle' && BT && (BT.comboWin || BT.state === 'end')) battleA(); }, true);
 
 // ---------- Movimento e colisão ----------
 function hit(x, y) {
@@ -2692,6 +2692,8 @@ function luzLeve(L, sunK, sx0, ox0) {
 
 // ---------- Grupo: vida, magia e nível do herói ----------
 const HERO = { nv: 1, pv: 42, pvMax: 42, pm: 12, pmMax: 12, exp: 0, expNext: 30 };
+// experiência para passar do nível n para o seguinte; sobe cada vez menos em proporção, para o ritmo de batalhas por nível ficar entre 2 e 6
+function xpNivel(n) { const T = [30, 60, 110, 180, 290, 440, 630, 870, 1150]; return T[n - 1] || Math.round(1150 * 1.2 ** (n - 9)); }
 function updParty() {
   const h = HERO, set = (id, v, m) => { $('h' + id).style.width = (100 * v / m).toFixed(1) + '%'; $('t' + id).textContent = v + '/' + m; };
   set('pv', h.pv, h.pvMax); set('pm', h.pm, h.pmMax); set('xp', h.exp, h.expNext); $('hlv').textContent = 'Nv ' + h.nv;
@@ -3268,7 +3270,7 @@ const HAB = {
 const DUPLA = { id: 'seiva', nome: 'Lâmina de Seiva', tipo: 'dupla', alvo: 'inimigo', pm: 4, f: 3.6, nv: 1, quem: ['kael', 'lira'], desc: 'Técnica dupla muito forte: Lira encanta a espada do Kael. Gasta a vez dos dois e cura o Kael em 8.' };
 const TETO = .65, DEFESA = .5; // no grupo: nenhum golpe tira mais de 65% da vida cheia; Defender corta o dano pela metade
 const TIPOS = { fogo: 'Fogo', luz: 'Luz', raio: 'Raio', fis: 'Físico', nat: 'Natureza', cura: 'Cura', prot: 'Proteção', ref: 'Reforço', dupla: 'Físico + Natureza' };
-const ALVOS = { inimigo: '1 inimigo', todos: 'Todos os inimigos', aliado: '1 amigo', grupo: 'O time todo', caido: '1 amigo caído', nenhum: 'O próprio' };
+const ALVOS = { inimigo: '1 inimigo', todos: 'Todos os inimigos', aliado: '1 amigo', grupo: 'O time todo', caido: '1 amigo caído', nenhum: 'O próprio', fuga: 'O time todo' };
 function versao(s, nv) { const i = s.v.filter(v => v[0] <= nv).length - 1, v = s.v[i]; return { ...s, nome: v[1], pm: v[2], f: v[3], prox: s.v[i + 1] }; }
 // Cada herói tem um golpe grátis fixo (o 1º da lista) e 3 espaços, trocados no inventário. Golpes de elemento são lições: pedem materiais e, algumas, um segredo do mapa.
 const ELEM = { fogo: { nome: 'Fogo', cor: '255,130,50', onde: 'musgo, raízes novas e gelo' }, luz: { nome: 'Luz', cor: '255,232,140', onde: 'criaturas da névoa da floresta' }, raio: { nome: 'Raio', cor: '140,200,255', onde: 'bichos de rocha e vento da montanha' } };
@@ -3296,39 +3298,63 @@ const novidades = m => HAB[m.id].filter(s => !s.el || flags.lic?.[s.id]).flatMap
 function afin(a, d) { if (a.side !== 'p' || d.side !== 'e') return 1; return a.el ? (d.m.fraco === a.el ? 1.6 : d.m.casca || d.m.resiste === a.el ? .7 : .85) : d.m.casca ? .85 : 1; }
 const ENEMY = {
   musgo: { nome: 'Musguito', pv: 46, atq: 11.5, mag: 4, def: 5, vel: 4, exp: 10, nat: .75 }, // nat: quanto sofre de dano de natureza
-  fogo: { nome: 'Fogo-fátuo', pv: 30, atq: 5, mag: 11.5, def: 3, vel: 8, exp: 10, eva: .15 }, // desvia de golpes físicos
-  besouro: { nome: 'Besouro-casca', pv: 40, atq: 13, mag: 2, def: 8, vel: 5, exp: 12, nat: 1.25 },
-  guardiao: { nome: 'Guardião de Musgo', pv: 820, atq: 26, mag: 6, def: 7, vel: 5.5, exp: 60, nat: 1.15, alto: 74, largo: 18 }, // chefe da Rota 1: não muda com o nível do grupo
+  fogo: { nome: 'Fogo-fátuo', pv: 30, atq: 5, mag: 11.5, def: 3, vel: 8, exp: 9, eva: .15 }, // desvia de golpes físicos
+  besouro: { nome: 'Besouro-casca', pv: 40, atq: 13, mag: 2, def: 8, vel: 5, exp: 13, nat: 1.25 },
+  guardiao: { nome: 'Guardião de Musgo', pv: 820, atq: 26, mag: 6, def: 7, vel: 5.5, exp: 110, nat: 1.15, alto: 74, largo: 18 }, // chefe da Rota 1: não muda com o nível do grupo
 };
 // Rota 3: Montanha do Pico
 Object.assign(ENEMY, {
-  cabrito: { nome: 'Cabrito de Rocha', pv: 52, atq: 13, mag: 2, def: 7, vel: 7, exp: 20, dist: 26 },
-  aguia: { nome: 'Águia do Vento', pv: 40, atq: 10, mag: 12, def: 5, vel: 9, exp: 21, eva: .14, dist: 28 },
-  gelo: { nome: 'Golem de Gelo', pv: 68, atq: 15, mag: 6, def: 10, vel: 4, exp: 27, dist: 26 },
-  senhor: { nome: 'Senhor do Pico', pv: 1340, atq: 32, mag: 21, def: 11, vel: 6, exp: 260, nat: .85, alto: 82, largo: 36, dist: 56 },
+  cabrito: { nome: 'Cabrito de Rocha', pv: 52, atq: 13, mag: 2, def: 7, vel: 7, exp: 28, dist: 26 },
+  aguia: { nome: 'Águia do Vento', pv: 40, atq: 10, mag: 12, def: 5, vel: 9, exp: 32, eva: .14, dist: 28 },
+  gelo: { nome: 'Golem de Gelo', pv: 68, atq: 15, mag: 6, def: 10, vel: 4, exp: 38, dist: 26 },
+  senhor: { nome: 'Senhor do Pico', pv: 1340, atq: 32, mag: 21, def: 11, vel: 6, exp: 600, nat: .85, alto: 82, largo: 36, dist: 56 },
 });
 // Rota 2: Floresta da Névoa
 Object.assign(ENEMY, {
-  raiz: { nome: 'Raiz-andante', pv: 42, atq: 11, mag: 3, def: 6, vel: 5, exp: 12, nat: .8 },
-  coruja: { nome: 'Coruja-lume', pv: 32, atq: 6, mag: 11, def: 4, vel: 8, exp: 12, eva: .12 },
-  lobo: { nome: 'Lobo de Casca', pv: 52, atq: 13.5, mag: 2, def: 6, vel: 7, exp: 15, dist: 30 },
-  anciao: { nome: 'Ancião da Mata', pv: 1150, atq: 30.5, mag: 20, def: 10, vel: 6, exp: 150, nat: .85, alto: 88, largo: 30, dist: 52 },
+  raiz: { nome: 'Raiz-andante', pv: 42, atq: 11, mag: 3, def: 6, vel: 5, exp: 17, nat: .8 },
+  coruja: { nome: 'Coruja-lume', pv: 32, atq: 6, mag: 11, def: 4, vel: 8, exp: 19, eva: .12 },
+  lobo: { nome: 'Lobo de Casca', pv: 52, atq: 13.5, mag: 2, def: 6, vel: 7, exp: 23, dist: 30 },
+  anciao: { nome: 'Ancião da Mata', pv: 1150, atq: 30.5, mag: 20, def: 10, vel: 6, exp: 320, nat: .85, alto: 88, largo: 30, dist: 52 },
 });
 // inimigos acompanham o grupo até o nível máximo da rota; depois disso, o grupo passa a ser mais forte que o lugar
 for (const [k, fraco] of Object.entries({ musgo: 'fogo', guardiao: 'fogo', besouro: 'raio', fogo: 'luz', raiz: 'luz', lobo: 'luz', anciao: 'luz', coruja: 'fogo', cabrito: 'raio', aguia: 'raio', senhor: 'raio', gelo: 'fogo' })) ENEMY[k] && (ENEMY[k].fraco = fraco);
 ENEMY.fogo.resiste = 'fogo';
+Object.assign(ENEMY.fogo, { toque: ['queima', .15] }); Object.assign(ENEMY.raiz, { toque: ['veneno', .18] }); Object.assign(ENEMY.gelo, { toque: ['lento', .25] }); Object.assign(ENEMY.lobo, { toque: ['lento', .12] });
 for (const k of ['raiz', 'coruja', 'lobo', 'anciao', 'cabrito', 'aguia', 'gelo', 'senhor']) ENEMY[k].casca = 1;
 for (const k of ['fogo', 'coruja', 'aguia']) ENEMY[k].voa = 1;
 // golpes que correm pelo chão, sem projétil nem arma encostando: passam por baixo de quem voa
 const CHAO = new Set(['salto', 'espinhos', 'pisao', 'marreta']);
 function voou(e) { if (!e.m.voa) return false; fxNum(e, 'Voa! Errou', '#c8d8e0', ''); sfx('miss'); return true; }
 const NV_ROTA = 4;
-function criaInimigo(k, nv) { const e = ENEMY[k], c = 1 + .12 * (nv - 1), pv = Math.round(e.pv * (1 + .16 * (nv - 1))); return { ...e, nv, pv, pvMax: pv, atq: e.atq * c, mag: e.mag * c, def: e.def * (1 + .08 * (nv - 1)), exp: Math.round(e.exp * (1 + .25 * (nv - 1))) }; }
+// ----- raridade: parentes mais raros das criaturas de cada lugar. rar 1 = incomum, 2 = raro; os números multiplicam os da criatura comum -----
+// toque: [efeito, chance] ao ferir alguém. foge: vai embora depois de tantas vezes dele. cor: tinge o desenho e o retrato
+const PARENTES = {
+  musgo: { id: 'espinhento', nome: 'Musguito Espinhento', rar: 1, cor: '#9c4a80', pv: 1.2, atq: 1.1, exp: 1.6, toque: ['veneno', .5], cai: [['essencia', .6, 1, 1]] },
+  fogo: { id: 'rubro', nome: 'Fogo-rubro', rar: 1, cor: '#ff4818', pv: 1.15, mag: 1.12, exp: 1.6, toque: ['queima', .5], cai: [['essencia', 1, 1, 1]] },
+  besouro: { id: 'dourado', nome: 'Besouro Dourado', rar: 2, cor: '#ffbe00', pv: .8, atq: .8, def: 1.7, exp: 3.5, foge: 3, cai: [['moeda', 1, 12, 20], ['metal', 1, 2, 3]] },
+  raiz: { id: 'sombria', nome: 'Raiz Sombria', rar: 1, cor: '#8a3cd8', pv: 1.2, atq: 1.08, exp: 1.6, toque: ['veneno', .5], cai: [['seiva', .6, 1, 1]] },
+  coruja: { id: 'lua', nome: 'Coruja da Lua', rar: 1, cor: '#5a78ff', pv: 1.15, mag: 1.1, exp: 1.6, toque: ['cego', .45], cai: [['pena', 1, 1, 2]] },
+  lobo: { id: 'nevoa', nome: 'Lobo da Névoa', rar: 2, cor: '#30d8c8', pv: 1.35, atq: 1.12, vel: 1.3, exp: 2.8, cai: [['presa', 1, 1, 2], ['essencia', 1, 1, 2]] },
+  cabrito: { id: 'cristal', nome: 'Cabrito de Cristal', rar: 2, cor: '#28a0ff', pv: .85, atq: .85, def: 1.5, exp: 3.2, foge: 3, cai: [['cristal', 1, 2, 3], ['moeda', 1, 15, 25]] },
+  aguia: { id: 'tormenta', nome: 'Águia da Tormenta', rar: 1, cor: '#b058ff', pv: 1.15, mag: 1.1, exp: 1.6, toque: ['lento', .45], cai: [['penagelo', 1, 1, 1]] },
+  gelo: { id: 'brasa', nome: 'Golem de Brasa', rar: 1, cor: '#ff5a18', pv: 1.1, exp: 1.6, fraco: 'raio', resiste: 'fogo', toque: ['queima', .5], cai: [['nucleo', .6, 1, 1]] },
+};
+const CHANCE_RAR = [0, .16, .07];
+function tinge(k, v) { // desenho do parente raro: a cor nova por cima da criatura comum, feita uma vez por luta
+  const n = `ini_${k}~${v.id}`, im = IMG['ini_' + k]; if (IMG[n] || !im) return IMG[n];
+  const q = im.__S || 1, w = im.width, h = im.height, [c, x] = mk(Math.round(w * q), Math.round(h * q)); x.setTransform(q, 0, 0, q, 0, 0); x.drawImage(im, 0, 0, w, h);
+  x.globalCompositeOperation = 'color'; x.globalAlpha = .72; x.fillStyle = v.cor; x.fillRect(0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0, w, h);
+  INI[`${k}~${v.id}`] = INI[k]; return IMG[n] = emAlta(c, w, h, q);
+}
+function viraParente(e, k) { const v = PARENTES[k]; for (const a of ['pv', 'atq', 'mag', 'def', 'vel', 'exp']) if (v[a]) e[a] *= v[a]; e.pv = e.pvMax = Math.round(e.pv); e.exp = Math.round(e.exp); for (const a of ['nome', 'rar', 'cor', 'toque', 'foge', 'cai', 'fraco', 'resiste']) if (v[a]) e[a] = v[a]; e.esp = v.id; return e; }
+// quem está acima do Kael ensina mais; quem ficou muito para trás ensina menos
+const difNivel = nv => clamp(1 + (nv - HERO.nv) * .1, .4, 1.4);
+function criaInimigo(k, nv) { const e = ENEMY[k], c = 1 + .12 * (nv - 1), pv = Math.round(e.pv * (1 + .16 * (nv - 1))); return { ...e, nv, pv, pvMax: pv, atq: e.atq * c, mag: e.mag * c, def: e.def * (1 + .08 * (nv - 1)), exp: Math.max(1, Math.round(e.exp * (1 + .15 * (nv - 1)) * difNivel(nv))) }; }
 // inimigo brilhante: mais forte, e deixa cair o dobro de itens com mais frequência
 const CHANCE_BRILHO = .22;
-function criaBrilhante(k, nv) { const e = criaInimigo(k, nv); e.brilho = 1; e.nome += ' brilhante'; e.pv = e.pvMax = Math.round(e.pv * 1.4); e.atq *= 1.18; e.mag *= 1.18; e.exp = Math.round(e.exp * 1.7); return e; }
+function criaBrilhante(e) { e.brilho = 1; e.nome += ' brilhante'; e.pv = e.pvMax = Math.round(e.pv * 1.4); e.atq *= 1.18; e.mag *= 1.18; e.exp *= 2; return e; }
 // o que cada inimigo pode deixar cair (nem sempre); itens iguais vêm de inimigos diferentes
-const MATS = { carne: 'Carne', essencia: 'Essência', metal: 'Metal', runa: 'Runa', moeda: 'Moeda', madeira: 'Madeira', amora: 'Amora', cogumelo: 'Cogumelo do bosque', raiz: 'Raiz-d\'água', lume: 'Flor-de-lume', casca: 'Casca resistente', pena: 'Pena azul', presa: 'Presa de lobo', seiva: 'Seiva âmbar', chifre: 'Chifre rúnico', prata: 'Flor-da-noite', mirtilo: 'Mirtilo da mata', dourado: 'Cogumelo dourado', chifrepedra: 'Chifre de pedra', penagelo: 'Pena do vento', nucleo: 'Núcleo de gelo', la: 'Lã cinzenta', garra: 'Garra de cristal', edelvais: 'Flor-de-neve', azulina: 'Fruta azul', liquen: 'Líquen prateado', cristal: 'Cristal azul', pocao: 'Poção de Vida', tonico: 'Tônico de Raiz' };
+const MATS = { carne: 'Carne', essencia: 'Essência', metal: 'Metal', runa: 'Runa', moeda: 'Moeda', madeira: 'Madeira', amora: 'Amora', cogumelo: 'Cogumelo do bosque', raiz: 'Raiz-d\'água', lume: 'Flor-de-lume', casca: 'Casca resistente', pena: 'Pena azul', presa: 'Presa de lobo', seiva: 'Seiva âmbar', chifre: 'Chifre rúnico', prata: 'Flor-da-noite', mirtilo: 'Mirtilo da mata', dourado: 'Cogumelo dourado', chifrepedra: 'Chifre de pedra', penagelo: 'Pena do vento', nucleo: 'Núcleo de gelo', la: 'Lã cinzenta', garra: 'Garra de cristal', edelvais: 'Flor-de-neve', azulina: 'Fruta azul', liquen: 'Líquen prateado', cristal: 'Cristal azul', pocao: 'Poção de Vida', tonico: 'Tônico de Raiz', espeto: 'Espeto do Campo', brasa: 'Frasco de Brasa', fumaca: 'Bomba de Fumaça', isca: 'Isca de Criaturas', polume: 'Pó de Lume', aurora: 'Elixir da Aurora', unguento: 'Unguento de Casca', trovao: 'Frasco de Trovão', teia: 'Teia de Líquen', elixir: 'Elixir do Pico' };
 const DROPS = {
   musgo: [['madeira', .55, 1, 2], ['essencia', .25, 1, 1], ['moeda', .5, 1, 3]],
   fogo: [['essencia', .6, 1, 2], ['runa', .2, 1, 1], ['moeda', .5, 1, 3]],
@@ -3345,16 +3371,21 @@ const DROPS = {
 };
 // cada trecho de capim tem seus inimigos (mais tarde, cada rota e bioma terá os seus)
 const ENC_AREAS = [
-  { nome: 'estrada', r: [2030, 380, 330, 70], comps: [['musgo', 'musgo'], ['fogo', 'musgo'], ['musgo', 'fogo', 'musgo']] },
-  { nome: 'campina', r: [2050, 500, 320, 120], comps: [['musgo', 'besouro'], ['besouro', 'musgo', 'musgo'], ['fogo', 'musgo']] },
-  { nome: 'bosque', r: [2150, 280, 140, 76], comps: [['fogo', 'fogo'], ['fogo', 'besouro']] },
-  { nome: 'margem', r: [2120, 640, 130, 60], comps: [['besouro', 'besouro'], ['fogo', 'besouro', 'fogo']] },
+  { nome: 'estrada', r: [2030, 380, 330, 70], comps: [['musgo', 'musgo'], ['fogo', 'musgo'], ['musgo', 'fogo', 'musgo'], ['musgo'], ['musgo', 'musgo', 'fogo', 'musgo']] },
+  { nome: 'campina', r: [2050, 500, 320, 120], comps: [['musgo', 'besouro'], ['besouro', 'musgo', 'musgo'], ['fogo', 'musgo'], ['besouro'], ['musgo', 'besouro', 'musgo', 'fogo']] },
+  { nome: 'bosque', r: [2150, 280, 140, 76], comps: [['fogo', 'fogo'], ['fogo', 'besouro'], ['fogo', 'fogo', 'fogo'], ['fogo', 'musgo', 'fogo', 'besouro']] },
+  { nome: 'margem', r: [2120, 640, 130, 60], comps: [['besouro', 'besouro'], ['fogo', 'besouro', 'fogo'], ['besouro'], ['besouro', 'musgo', 'besouro'], ['fogo', 'besouro', 'fogo', 'besouro']] },
 ];
-function encComp() { const A = AREAS[P.room]; if (A) return A.comps[(Math.random() * A.comps.length) | 0]; const a = ENC_AREAS.find(a => P.x >= a.r[0] && P.x <= a.r[0] + a.r[2] && P.y >= a.r[1] && P.y <= a.r[1] + a.r[3]) || ENC_AREAS[0]; return a.comps[(Math.random() * a.comps.length) | 0]; }
+let compAnterior = '';
+function encComp() { // sorteia o grupo; não repete o da luta anterior. Bandos de quatro só a partir do nível 3
+  const a = AREAS[P.room] || ENC_AREAS.find(a => P.x >= a.r[0] && P.x <= a.r[0] + a.r[2] && P.y >= a.r[1] && P.y <= a.r[1] + a.r[3]) || ENC_AREAS[0];
+  let l = a.comps.filter(c => c.length < 4 || HERO.nv >= 3); if (flags.isca) l = l.filter(c => c.length >= (HERO.nv >= 3 ? 4 : 3)); const novos = l.filter(c => c.join() !== compAnterior); if (novos.length) l = novos;
+  const c = l[(Math.random() * l.length) | 0]; compAnterior = c.join(); return c;
+}
 const MAT = {}; // mochila de materiais
 function rollDrops() {
   const got = {};
-  for (const u of BT.units) if (u.side === 'e') for (const [it, p, a, b] of DROPS[u.k] || []) if (Math.random() < p * (u.m.brilho ? 1.7 : 1)) got[it] = (got[it] || 0) + (a + ((Math.random() * (b - a + 1)) | 0)) * (u.m.brilho ? 2 : 1);
+  for (const u of BT.units) if (u.side === 'e' && !u.fugiu) for (const [it, p, a, b] of [...DROPS[u.k] || [], ...u.m.cai || []]) if (Math.random() < p * (u.m.brilho ? 1.7 : 1)) got[it] = (got[it] || 0) + (a + ((Math.random() * (b - a + 1)) | 0)) * (u.m.brilho ? 2 : 1);
   for (const k in got) MAT[k] = (MAT[k] || 0) + got[k]; flags.mat = { ...MAT };
   return got;
 }
@@ -3365,19 +3396,25 @@ function startBattle(chefe) {
   chefe = chefe === 'guardiao' || chefe === 'anciao' || chefe === 'senhor' ? chefe : false; const AR = AREAS[P.room], mata = !!AR, deRota = chefe && chefe !== 'guardiao', C0 = deRota ? { x: AR.ponto[0] - 70, y: AR.ponto[1] + (chefe === 'senhor' ? 14 : -4) } : chefe ? { x: 2436, y: 480 } : mata ? campoNaMata(P.x, P.y) : { x: clamp(P.x, 160, VW - 200), y: clamp(P.y, 360, 640) };
   mode = 'battle'; $('prompt').style.display = 'none'; P.moving = false; stick = { x: 0, y: 0 }; for (const k in keys) keys[k] = 0;
   const first = !flags.treino && !chefe, comp = chefe ? [chefe] : first ? ['musgo', 'fogo', 'musgo'] : encComp();
-  const ePos = deRota ? [[-84, 8]] : chefe ? [[-78, 6]] : [[-64, -22], [-92, 4], [-60, 28]], pPos = { kael: [44, 0], lira: [80, -26], bram: [84, 26] };
+  const ePos = deRota ? [[-84, 8]] : chefe ? [[-78, 6]] : [[-64, -22], [-92, 4], [-60, 28], [-122, -18]], pPos = { kael: [44, 0], lira: [80, -26], bram: [84, 26] };
   const units = [];
   for (const m of PARTY) { const [ox, oy] = pPos[m.id]; units.push({ side: 'p', m, id: m.id, nome: m.nome, x: C0.x + ox, y: C0.y + oy, hx: C0.x + ox, hy: C0.y + oy, lift: 0, flash: 0, t: 0, moving: false, dir: 'side', flip: true, buf: {}, next: 0 }); }
-  const bri = !first && !chefe && Math.random() < CHANCE_BRILHO ? (Math.random() * comp.length) | 0 : -1;
-  comp.forEach((k, i) => { const e = (i === bri ? criaBrilhante : criaInimigo)(k, first || chefe ? 1 : clamp(HERO.nv + ((Math.random() * 3) | 0) - 1, mata ? AR.nv[0] : 1, mata ? AR.nv[1] : NV_ROTA)), [ox, oy] = ePos[i]; units.push({ side: 'e', k, id: k + i, nome: e.nome + (comp.filter(c => c === k).length > 1 ? ' ' + 'ABC'[comp.slice(0, i + 1).filter(c => c === k).length - 1] : ''), m: e, x: C0.x + ox, y: C0.y + oy, hx: C0.x + ox, hy: C0.y + oy, emerge: 0, lift: 0, flash: 0, ph: Math.random() * 7, buf: {}, next: 0, alpha: 1 }); });
+  const isca = !first && !chefe && flags.isca; if (isca) flags.isca = 0;
+  const bri = !first && !chefe && (isca || Math.random() < CHANCE_BRILHO) ? (Math.random() * comp.length) | 0 : -1, [nvMin, nvMax] = AR ? AR.nv : [1, NV_ROTA], sorte = isca ? 2.5 : 1; let raro = false;
+  const inimigos = comp.map((k, i) => { // sozinho vem mais forte; em bando de quatro, mais fraco
+    const nv = first || chefe ? 1 : Math.max(1, clamp(HERO.nv + ((Math.random() * 3) | 0) - 1, nvMin, nvMax) + (comp.length === 1 ? 2 : comp.length > 3 ? -1 : 0)); let e = criaInimigo(k, nv);
+    const v = !first && !chefe && HERO.nv >= 2 && PARENTES[k]; if (v && !(v.rar > 1 && raro) && Math.random() < CHANCE_RAR[v.rar] * sorte) { e = viraParente(e, k); raro ||= v.rar > 1; }
+    return i === bri ? criaBrilhante(e) : e; });
+  for (const n in IMG) if (n.includes('~')) delete IMG[n]; // os desenhos tingidos valem só para a luta em que aparecem
+  comp.forEach((k, i) => { const e = inimigos[i], [ox, oy] = ePos[i], iguais = inimigos.filter(o => o.nome === e.nome); units.push({ side: 'e', k, id: k + i, img: e.esp && tinge(k, PARENTES[k]) ? `${k}~${e.esp}` : k, nome: e.nome + (iguais.length > 1 ? ' ' + 'ABCD'[iguais.indexOf(e)] : ''), m: e, x: C0.x + ox, y: C0.y + oy, hx: C0.x + ox, hy: C0.y + oy, emerge: 0, lift: 0, flash: 0, ph: Math.random() * 7, buf: {}, next: 0, alpha: 1 }); });
   if (chefe === 'guardiao') { const b = units.at(-1); b.m.nv = 4; b.m.exp = ENEMY.guardiao.exp; b.nome = b.m.nome; b.emerge = 1; b.mont = 1; b.x = GUARDA[0]; b.y = GUARDA[1]; }
   if (deRota) { const b = units.at(-1); b.m.nv = AR.nvChefe; b.m.exp = ENEMY[chefe].exp; b.nome = b.m.nome; b.emerge = 1; b.dorme = 1; b.x = AR.ponto[0]; b.y = AR.ponto[1] + (chefe === 'senhor' ? 10 : 0); b.hx = C0.x - 80; b.hy = C0.y + 10; } // acorda onde dorme (no meio de onde o grupo para) e recua para o lado dos inimigos
-  for (const u of units) { u.next = 100 / u.m.vel * brand(.3, 1) * (first && u.side === 'p' ? .35 : 1); if (u.m.pv <= 0) u.ko = true; }
+  for (const u of units) { const pr = u.side === 'p' && !first && flags.prep?.[u.id]; if (pr) { u.est = {}; for (const k in pr) u.est[k] = { n: 4 }; delete flags.prep[u.id]; } u.next = 100 / veloz(u) * brand(.3, 1) * (first && u.side === 'p' ? .35 : 1); if (u.m.pv <= 0) u.ko = true; }
   for (const c of AREAS[P.room]?.tg || TG) if (((c.x - C0.x - 10) / 140) ** 2 + ((c.y - C0.y) / 60) ** 2 < 1) c.flat = 1e9;
-  BT = { C: C0, units, fx: [], waits: [], time: 0, state: 'intro', chefe, sel: 0, menu: 'main', actor: null, shake: 0, first, flash: CONF.clarao ? 1 : 0, camX: cam.x, camY: cam.y };
+  BT = { C: C0, units, fx: [], waits: [], time: 0, state: 'intro', chefe, sel: 0, menu: 'main', pag: 0, feitos: { usados: new Set() }, n0: comp.length, actor: null, shake: 0, first, flash: CONF.clarao ? 1 : 0, camX: cam.x, camY: cam.y };
   sfx('enc');
   $('bhud').classList.add('on'); document.body.classList.add('battle');
-  bMsg(chefe === 'senhor' ? 'O chão treme. A espiral no peito do urso se acende...' : chefe === 'anciao' ? 'As runas nos chifres começam a acender...' : chefe ? 'As pedras da ponte começam a se mexer...' : first ? 'O capim alto se mexe... Musguitos e um Fogo-fátuo!' : comp.includes('aguia') ? 'Um grito corta o vento!' : comp.includes('gelo') ? 'O gelo se levanta do capim!' : comp.includes('lobo') ? 'Um rosnado vem do capim!' : comp.includes('besouro') ? 'Algo de casca dura sai do capim!' : 'Algo salta do capim!');
+  bMsg(chefe === 'senhor' ? 'O chão treme. A espiral no peito do urso se acende...' : chefe === 'anciao' ? 'As runas nos chifres começam a acender...' : chefe ? 'As pedras da ponte começam a se mexer...' : first ? 'O capim alto se mexe... Musguitos e um Fogo-fátuo!' : isca ? 'A isca funcionou: vem um bando!' : inimigos.some(e => e.rar > 1) ? 'Uma criatura rara apareceu!' : comp.includes('aguia') ? 'Um grito corta o vento!' : comp.includes('gelo') ? 'O gelo se levanta do capim!' : comp.includes('lobo') ? 'Um rosnado vem do capim!' : comp.includes('besouro') ? 'Algo de casca dura sai do capim!' : 'Algo salta do capim!');
   renderBattleHUD();
   const br = units.find(u => u.m.brilho);
   (async () => {
@@ -3396,7 +3433,7 @@ function bMsg(t) { const el = $('bMsg'); el.classList.remove('nivel'); el.textCo
 const alive = side => BT.units.filter(u => u.side === side && !u.ko);
 function turnOrder(n = 6) {
   const sim = BT.units.filter(u => !u.ko).map(u => ({ u, t: u.next })), out = [];
-  for (let i = 0; i < n && sim.length; i++) { sim.sort((a, b) => a.t - b.t); const s = sim[0]; out.push(s.u); s.t += 100 / s.u.m.vel; }
+  for (let i = 0; i < n && sim.length; i++) { sim.sort((a, b) => a.t - b.t); const s = sim[0]; out.push(s.u); s.t += 100 / veloz(s.u); }
   return out;
 }
 const proximo = vez => { if (BT && BT.vez === vez) nextTurn(); }; // cada vez só pode passar adiante uma vez
@@ -3411,12 +3448,38 @@ function nextTurn() {
   if (!BT) return; BT.vez = (BT.vez || 0) + 1;
   if (!alive('e').length) return victory(); if (!alive('p').length) return defeat();
   const u = BT.units.filter(v => !v.ko).sort((a, b) => a.next - b.next)[0];
-  u.next += 100 / u.m.vel * brand(.94, 1.06);
+  u.next += 100 / veloz(u) * brand(.94, 1.06);
   BT.actor = u;
   delete u.buf.def; if (u.buf.guardN > 1) u.buf.guardN--; else { delete u.buf.guard; delete u.buf.guardN; delete u.buf.provoca; }
   renderBattleHUD();
+  const ef = passaEstados(u); if (ef.length) { const vez = BT.vez; BT.state = 'anim'; renderMenu(); return mostraEstados(u, ef).then(() => { if (!BT || BT.vez !== vez) return; if (u.ko || ef.includes('tonto')) nextTurn(); else comecaVez(u); }).catch(e => { anotaErro('estado', e); destrava(vez); }); }
+  comecaVez(u);
+}
+function comecaVez(u) {
   if (u.side === 'p') { if (BT.auto) return autoVez(u); BT.state = 'menu'; BT.menu = 'main'; BT.sel = 0; renderMenu(); sfx('turn'); }
   else { const vez = BT.vez; BT.golpe = u.k; BT.state = 'enemy'; renderMenu(); enemyAct(u).catch(e => { anotaErro('inimigo', e); destrava(vez); }); }
+}
+// ----- efeitos que duram algumas vezes de quem os tem -----
+const ESTADOS = {
+  regen: { nome: 'Regeneração', s: '+', c: '#7ee06a' }, forca: { nome: 'Força', s: '▲', c: '#ff9a4a' }, pele: { nome: 'Proteção', s: '■', c: '#8ac0f0' }, pressa: { nome: 'Pressa', s: '»', c: '#ffe070' },
+  veneno: { nome: 'Veneno', s: '●', c: '#c07af0', ruim: 1 }, queima: { nome: 'Queimadura', s: '♦', c: '#ff7038', ruim: 1 }, lento: { nome: 'Lentidão', s: '«', c: '#9ab8c8', ruim: 1 }, cego: { nome: 'Cegueira', s: '○', c: '#c8c8d8', ruim: 1 }, tonto: { nome: 'Atordoado', s: '✕', c: '#ffe070', ruim: 1 },
+};
+const ehChefe = u => u.k === 'guardiao' || u.k === 'anciao' || u.k === 'senhor';
+const veloz = u => u.m.vel * (u.est?.pressa ? 1.4 : 1) * (u.est?.lento ? .7 : 1);
+const marcas = u => u.ko || !u.est ? '' : Object.keys(u.est).map(k => `<i class="est" style="color:${ESTADOS[k].c}" title="${ESTADOS[k].nome}">${ESTADOS[k].s}</i>`).join('');
+function poeEstado(t, k, n = 3) { // quem se defende não pega efeito ruim; chefe nunca fica atordoado
+  const E = ESTADOS[k]; if (!BT || t.ko || t.m.pv <= 0) return; if (E.ruim && (t.buf.def || t.buf.guard)) return; if (k === 'tonto' && ehChefe(t)) return fxNum({ ...t, y: t.y - 12 }, 'Imune', '#c8d8e0', '');
+  (t.est ||= {})[k] = { n }; fxNum({ ...t, y: t.y - 12 }, E.nome, E.c, ''); renderBattleHUD();
+}
+function passaEstados(u) { // conta uma vez a menos e devolve o que precisa ser mostrado agora
+  const l = []; for (const k in u.est || {}) { if (u.est[k].n-- <= 0) { delete u.est[k]; continue; } if (['veneno', 'queima', 'regen', 'tonto'].includes(k)) l.push(k); } return l;
+}
+async function mostraEstados(u, l) {
+  await bwait(.2); for (const k of l) { if (u.ko) break;
+    if (k === 'tonto') { delete u.est.tonto; bMsg(u.nome + ' está atordoado!'); sfx('miss'); await bwait(.8); bMsg(''); }
+    else if (k === 'regen') { heal(u, Math.max(3, Math.round(u.m.pvMax * .08))); await bwait(.45); }
+    else { let v = Math.max(1, Math.round(u.m.pvMax * (ehChefe(u) ? .012 : u.side === 'e' ? .08 : .05))); if (u.side === 'p') v = Math.min(v, u.m.pv - 1); // no grupo, veneno e fogo machucam, mas não derrubam
+      if (v > 0) { fxNum({ ...u, y: u.y - 13 }, ESTADOS[k].nome, ESTADOS[k].c, ''); if (u.side === 'e') applyDmg(u, v); else { u.m.pv -= v; u.flash = .6; fxNum(u, String(v), ESTADOS[k].c, ''); sfx('hit'); syncHero(); renderBattleHUD(); } } await bwait(.45); } }
 }
 // ----- cálculo -----
 function baseDmg(a, d, kind, mult = 1) { // dano médio, sem sorte: a mesma conta aparece na descrição da habilidade
@@ -3425,20 +3488,21 @@ function baseDmg(a, d, kind, mult = 1) { // dano médio, sem sorte: a mesma cont
 }
 function calcDmg(a, d, kind, mult = 1) {
   let v = Math.max(1, baseDmg(a, d, kind, mult) * brand(.9, 1.1)); const crit = kind !== 'mag' && Math.random() < .08; if (crit) v *= 1.5;
-  if (a.el && d.side === 'e') d._marca = d.m.fraco === a.el ? 'Fraco!' : 'Resistiu';
+  if (a.est?.cego && Math.random() < .35) return { v: 0, crit: false };
+  if (a.el && d.side === 'e') { d._marca = d.m.fraco === a.el ? 'Fraco!' : 'Resistiu'; if (d.m.fraco === a.el) BT.feitos.fraco = 1; }
   return { v: Math.round(v), crit };
 }
 const baseCura = (u, f) => f + stt(u, 'mag') * 1.2;
-const danoMag = (u, t, f) => { const { v } = calcDmg(u, t, 'mag', f); applyDmg(t, v, false); const n = u.el ? 1 : t.m.nat || 1; if (n !== 1 && !t.ko) fxNum({ ...t, y: t.y + 13 }, n > 1 ? 'Fraco!' : 'Resistiu', n > 1 ? '#ffd860' : '#a8c0b8', ''); };
+const danoMag = (u, t, f) => { const { v } = calcDmg(u, t, 'mag', f); applyDmg(t, v, false); const n = u.el ? 1 : t.m.nat || 1; if (n > 1 && v) BT.feitos.fraco = 1; if (n !== 1 && !t.ko && v) fxNum({ ...t, y: t.y + 13 }, n > 1 ? 'Fraco!' : 'Resistiu', n > 1 ? '#ffd860' : '#a8c0b8', ''); };
 function applyDmg(t, v, crit, hitX) {
-  if (t.ko) return;
+  if (t.ko) return; if (!v) { fxNum(t, 'Errou', '#c8d8e0', ''); return sfx('miss'); }
   if (t.side === 'p') v = Math.min(t.buf.def ? Math.max(1, Math.round(v * DEFESA)) : v, Math.ceil(t.m.pvMax * TETO));
   t.m.pv = Math.max(0, t.m.pv - v); t.flash = 1; t.shake = .25; if (t.side === 'p') vibra(crit ? 90 : 45);
   if (t.side === 'p' && (t.buf.guard || t.buf.def)) { t.recuo = 1; t.flash = .4; t.shake = .1; for (let i = 0; i < 8; i++) BT.fx.push({ k: 'spark', x: t.x - 11, y: t.y - 20, vx: -10 - Math.random() * 30, vy: (Math.random() - .5) * 40, t: 0, life: .35, c: '255,220,150' }); } // aparou: escorrega um pouco e solta faíscas
   fxNum(t, String(v), crit ? '#ffd860' : '#ffffff', crit ? 'Crítico!' : '');
   if (t._marca) { fxNum({ ...t, y: t.y + 13 }, t._marca, t._marca === 'Fraco!' ? '#ffd860' : '#a8c0b8', ''); t._marca = ''; }
   sfx(crit ? 'crit' : 'hit'); BT.shake = Math.max(BT.shake, crit ? .25 : .12);
-  if (t.m.pv <= 0) { t.ko = true; if (t.k === 'guardiao') { for (const e of alive('e')) { e.ko = true; e.dying = 1; } anima(t, 'mont', 1, .7); poeira(t.x, t.y); BT.shake = .5; sfx('quake'); } if (t.side === 'e') { t.dying = 1; sfx('ko'); for (let i = 0; i < 22; i++) BT.fx.push({ k: 'dust', x: t.x + (Math.random() - .5) * 18, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - .5) * 30, vy: -10 - Math.random() * 30, t: 0, life: .9, c: t.k === 'fogo' ? '150,240,230' : '120,160,90' }); } else bMsgFlash(t.nome + ' desmaiou!'); }
+  if (t.m.pv <= 0) { t.ko = true; t.est = null; if (t.side === 'p') BT.feitos.caiu = 1; else fxNum({ ...t, y: t.y - 26 }, `+${t.m.exp} EXP`, '#ffe08a', ''); if (t.k === 'guardiao') { for (const e of alive('e')) { e.ko = true; e.dying = 1; } anima(t, 'mont', 1, .7); poeira(t.x, t.y); BT.shake = .5; sfx('quake'); } if (t.side === 'e') { t.dying = 1; sfx('ko'); for (let i = 0; i < 22; i++) BT.fx.push({ k: 'dust', x: t.x + (Math.random() - .5) * 18, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - .5) * 30, vy: -10 - Math.random() * 30, t: 0, life: .9, c: t.k === 'fogo' ? '150,240,230' : '120,160,90' }); } else bMsgFlash(t.nome + ' desmaiou!'); }
   if (t.side === 'p') syncHero(); renderBattleHUD();
 }
 function heal(t, v) { t.m.pv = Math.min(t.m.pvMax, t.m.pv + v); fxNum(t, '+' + v, '#8af07a', ''); sfx('heal'); for (let i = 0; i < 14; i++) BT.fx.push({ k: 'spark', x: t.x + (Math.random() - .5) * 16, y: t.y - Math.random() * 10, vx: 0, vy: -16 - Math.random() * 18, t: -Math.random() * .4, life: 1, c: '150,255,140' }); if (t.side === 'p') syncHero(); renderBattleHUD(); }
@@ -3489,7 +3553,8 @@ async function deflete(u, t) {
 }
 const semente = async (u, t) => { const [px, py] = u.id === 'lira' ? pontaCajado(u) : [u.x - 8, u.y - 22]; BT.fx.push({ k: 'seed', x0: px, y0: py, x1: t.x, y1: t.y - 16, t: 0, life: .4 }); await bwait(.4); };
 // brilho do elemento no alvo: clarão, fagulhas e, no raio, o traço que cai
-function faisca(t, el) { const c = ELEM[el].cor, y = t.y - 18; sfx(el === 'raio' ? 'slam' : el === 'fogo' ? 'crit' : 'heal'); BT.fx.push({ k: 'burst', x: t.x, y, t: 0, life: .45, c }); for (let i = 0; i < 18; i++) BT.fx.push({ k: 'spark', x: t.x + (Math.random() - .5) * 26, y: el === 'raio' ? y - 62 + i * 3.6 : y + Math.random() * 16, vx: (Math.random() - .5) * (el === 'raio' ? 6 : 30), vy: el === 'fogo' ? -30 - Math.random() * 30 : el === 'raio' ? 8 : -12, t: el === 'raio' ? -i * .006 : -Math.random() * .2, life: .6, c }); }
+const TOQUE_EL = { fogo: ['queima', .3, 3], luz: ['cego', .25, 2], raio: ['tonto', .18, 1] }; // cada elemento pode deixar um efeito
+function faisca(t, el, certo) { const c = ELEM[el].cor, y = t.y - 18, [ef, p, n] = TOQUE_EL[el]; if (t.side === 'e' && (certo || Math.random() < p)) poeEstado(t, ef, n); sfx(el === 'raio' ? 'slam' : el === 'fogo' ? 'crit' : 'heal'); BT.fx.push({ k: 'burst', x: t.x, y, t: 0, life: .45, c }); for (let i = 0; i < 18; i++) BT.fx.push({ k: 'spark', x: t.x + (Math.random() - .5) * 26, y: el === 'raio' ? y - 62 + i * 3.6 : y + Math.random() * 16, vx: (Math.random() - .5) * (el === 'raio' ? 6 : 30), vy: el === 'fogo' ? -30 - Math.random() * 30 : el === 'raio' ? 8 : -12, t: el === 'raio' ? -i * .006 : -Math.random() * .2, life: .6, c }); }
 async function golpeEl(u, t, h) { u.glow = ELEM[h.el].cor; await bwait(.25); u.glow = 0; await meleeAttack(u, t, h.f, () => faisca(t, h.el)); }
 const ACAO = {
   corte: (u, t, h) => meleeAttack(u, t, h.f, null, true),
@@ -3529,19 +3594,41 @@ const ACAO = {
     const k = BT.units.find(v => v.id === 'kael'), l = BT.units.find(v => v.id === 'lira'); (u === k ? l : k).m.pm -= h.pm; renderBattleHUD(); $('bDual').classList.add('on'); sfx('dual');
     await castAnim(l, '150,255,130'); k.glow = '140,255,120'; BT.fx.push({ k: 'vine', u: k, t: 0, life: .8 }); await bwait(.6); k.glow = 0;
     await meleeAttack(k, t, h.f, () => { BT.fx.push({ k: 'thorns', x: t.x, y: t.y, t: 0, life: .7 }); slash(t, '150,255,120', 1); }, false, true);
-    heal(k, 8); const o = u === k ? l : k; o.next += 100 / o.m.vel; // o parceiro gasta a vez dele junto
+    heal(k, 8); const o = u === k ? l : k; o.next += 100 / veloz(o); // o parceiro gasta a vez dele junto
     await bwait(.6); $('bDual').classList.remove('on');
   },
 };
+// ----- itens na batalha: o que cada um faz está em INFO[item].usa -----
+const quantoCura = (m, k, [min, p]) => Math.max(min, Math.round(m[k + 'Max'] * p));
+function danoItem(U, e) { return (U.dano[0] + U.dano[1] * HERO.nv) * afin({ side: 'p', el: U.el }, e); }
+async function usaNaLuta(u, id, t) { // devolve true se a luta acabou
+  const o = INFO[id], U = o.usa; o.tira(); bMsg(`${u.nome} usa ${o.nome}.`); u._item = BT.time; await hop(u, 4, .2);
+  if (U.fuga) { BT.shake = .2; for (let i = 0; i < 50; i++) BT.fx.push({ k: 'dust', x: u.x - 40 + (Math.random() - .5) * 120, y: u.y - Math.random() * 30, vx: (Math.random() - .5) * 60, vy: -14 - Math.random() * 26, t: -Math.random() * .3, life: 1.1, c: '205,210,220' }); sfx('spore'); await bwait(.5); bMsg('O grupo escapou!'); for (const p of alive('p')) moveTo(p, p.x + 70, p.y, .5); await bwait(.7); bMsg(''); endBattle('fuga'); return true; }
+  if (U.alvo === 'inimigo' || U.alvo === 'todos') {
+    const l = U.alvo === 'todos' ? alive('e') : [t]; for (const e of l) BT.fx.push({ k: 'orb', x0: u.x - 6, y0: u.y - 24, x1: e.x, y1: e.y - 16, t: 0, life: .4 }); await bwait(.4);
+    for (const e of l) { if (e.ko) continue; if (U.el) { faisca(e, U.el, !!U.est); e._marca = e.m.fraco === U.el ? 'Fraco!' : ''; if (e._marca) BT.feitos.fraco = 1; applyDmg(e, Math.round(danoItem(U, e) * brand(.92, 1.08))); } else poeEstado(e, U.est, 3); await bwait(.1); }
+  } else {
+    const l = U.alvo === 'grupo' ? alive('p') : [t];
+    if (U.volta) { t.ko = false; t.next = Math.max(...BT.units.filter(v => !v.ko && v !== t).map(v => v.next)); heal(t, Math.round(t.m.pvMax * U.volta)); BT.fx.push({ k: 'burst', x: t.x, y: t.y - 14, t: 0, life: .5, c: '255,240,170' }); }
+    for (const p of l) {
+      if (U.pv) heal(p, quantoCura(p.m, 'pv', U.pv));
+      if (U.pm) { const v = Math.min(quantoCura(p.m, 'pm', U.pm), p.m.pmMax - p.m.pm); p.m.pm += v; fxNum({ ...p, y: p.y + (U.pv ? 13 : 0) }, `+${v} PM`, '#8ac8ff', ''); sfx('heal'); }
+      if (U.limpa && p.est) for (const k in p.est) if (ESTADOS[k].ruim) delete p.est[k];
+      if (U.est) { poeEstado(p, U.est, 3); sfx('heal'); BT.fx.push({ k: 'aura', u: p, t: 0, life: .7, c: '170,255,190' }); }
+    }
+    syncHero(); renderBattleHUD();
+  }
+  await bwait(.6); bMsg('');
+}
 async function doAction(a) { const vez = BT.vez; BT.golpe = a.h ? a.h.nome : a.k; try { await fazAcao(a, vez); } catch (e) { anotaErro('golpe', e); destrava(vez); } }
 async function fazAcao(a, vez) {
   const u = BT.actor; BT.state = 'anim'; renderMenu(); const m = u.m;
   if (a.k === 'defender') { u.buf.def = 1; m.pm = Math.min(m.pmMax, m.pm + 2); renderBattleHUD(); bMsgFlash(u.id === 'bram' ? 'Bram chama os ataques para si! +2 PM' : u.nome + (u.id === 'kael' && EQ.kael.escudo ? ' ergue o escudo. +2 PM' : ' se defende e respira fundo. +2 PM')); if (u.id === 'bram') await brado(u); else { if (u.id === 'lira') castAnim(u, '170,210,255', 'finca'); BT.fx.push({ k: 'shield', u, t: 0, life: .9, c: '170,210,255' }); sfx('guard'); await bwait(.7); } }
-  else if (a.k === 'item') { const o = INFO[a.item], [q, n] = o.usa; o.tira(); bMsg(`${u.nome} usa ${o.nome}.`); u._item = BT.time; await hop(u, 4, .2); if (q === 'pv') heal(a.t, n); else { const v = Math.min(n, a.t.m.pmMax - a.t.m.pm); a.t.m.pm += v; fxNum(a.t, `+${v} PM`, '#8ac8ff', ''); sfx('heal'); syncHero(); renderBattleHUD(); } await bwait(.6); bMsg(''); }
+  else if (a.k === 'item') { BT.feitos.usados.add(a.item); if (await usaNaLuta(u, a.item, a.t)) return; }
   else if (a.k === 'fugir') {
     const ok = Math.random() < chanceFuga(); BT.fugas = (BT.fugas || 0) + 1; bMsg(ok ? 'O grupo escapou!' : 'Não deu para fugir!'); if (ok) for (const p of alive('p')) moveTo(p, p.x + 70, p.y, .5); await bwait(ok ? .7 : .8); bMsg(''); if (ok) return endBattle('fuga');
   } else if (a.k === 'hab') {
-    const h = a.h; m.pm -= h.pm; renderBattleHUD(); if (!h.combo) bMsg(h.nome + '!'); u.el = h.el; await ACAO[h.id](u, a.t, h); u.el = null;
+    const h = a.h; BT.feitos.usados.add(h.id); m.pm -= h.pm; renderBattleHUD(); if (!h.combo) bMsg(h.nome + '!'); u.el = h.el; await ACAO[h.id](u, a.t, h); u.el = null;
     if (u.buf.furia && (h.tipo === 'fis' || h.el && !h.mag) && --u.buf.furiaN <= 0) { delete u.buf.furia; delete u.buf.furiaN; }
     if (!h.combo && IDIOMA.pt($('bMsg')) === h.nome + '!') bMsg('');
   }
@@ -3584,6 +3671,8 @@ async function castAnim(u, col, modo = 'ergue', dur = GESTO[modo].dur) {
 // ----- inimigos -----
 async function enemyAct(u) {
   await bwait(.5);
+  if (u.m.foge && (u.vezes = (u.vezes || 0) + 1) > u.m.foge) { bMsg(u.nome + ' fugiu!'); sfx('miss'); await moveTo(u, u.x - 110, u.y, .5); u.alpha = 0; u.ko = u.fugiu = true; await bwait(.4); bMsg(''); return nextTurn(); }
+  const antes = new Map(alive('p').map(p => [p, p.m.pv]));
   let targets = alive('p'); if (!targets.length) return nextTurn();
   const tank = targets.find(t => t.buf.provoca);
   let t = targets[(Math.random() * targets.length) | 0]; if (Math.random() < .45) t = targets.slice().sort((a, b) => a.m.pv / a.m.pvMax - b.m.pv / b.m.pvMax)[0];
@@ -3615,6 +3704,7 @@ async function enemyAct(u) {
     if (Math.random() < chanceDefletir(t)) await deflete(u, t); else { const { v } = calcDmg(u, t, 'mag', mg()); applyDmg(t, v, false); if (!luz) BT.fx.push({ k: 'arte', n: 'chama', x: t.x, y: t.y - 14, w: 50, t: .15, life: .5 }); }
     await bwait(.5); bMsg('');
   }
+  if (u.m.toque && !BT.first) for (const p of alive('p')) if (p.m.pv < antes.get(p) && Math.random() < u.m.toque[1]) { poeEstado(p, u.m.toque[0]); await bwait(.35); }
   for (const v of BT.units) v.flash = 0;
   nextTurn();
 }
@@ -3678,20 +3768,28 @@ function desenhaGuardiao(x, X, Y, o = {}) {
 async function victory() {
   BT.state = 'end'; renderMenu(); bMsg('Vitória!'); sfx('win'); BT.vitoria = BT.time;
   for (const u of alive('p')) hop(u, 8, .35);
-  await bwait(1.2);
-  const dobro = flags.xp?.n > 0 ? flags.xp.x : 1, gain = BT.units.filter(u => u.side === 'e').reduce((s, u) => s + u.m.exp, 0) * dobro, ups = [];
+  await espera(1.2);
+  const dobro = flags.xp?.n > 0 ? flags.xp.x : 1, F = BT.feitos, ups = [], premio = [];
+  if (!BT.first && !BT.chefe) {
+    if (BT.n0 > 1) premio.push([`Bando de ${BT.n0}`, [0, 0, 10, 25, 45][BT.n0]]);
+    if (F.fraco) premio.push(['Ponto fraco', 15]); if (!F.caiu) premio.push(['Ninguém caiu', 10]); if (F.usados.size >= 4) premio.push(['Luta variada', 10]);
+    if (flags.ritmo) premio.push(['Sequência', Math.min(5, flags.ritmo) * 5]); flags.ritmo = (flags.ritmo || 0) + 1;
+  }
+  const gain = Math.round(BT.units.filter(u => u.side === 'e' && !u.fugiu).reduce((s, u) => s + u.m.exp, 0) * (1 + premio.reduce((s, p) => s + p[1], 0) / 100)) * dobro;
   if (dobro > 1) flags.xp.n--;
-  const novos = []; for (const m of PARTY) { if (m.pv <= 0) m.pv = 1; m.pv = Math.min(m.pvMax, m.pv + Math.round(m.pvMax * .3)); m.pm = Math.min(m.pmMax, m.pm + Math.round(m.pmMax * .4)); m.exp += gain; while (m.exp >= m.expNext) { m.exp -= m.expNext; m.nv++; m.expNext = Math.round(m.expNext * 1.6); m.pvMax += m.id === 'bram' ? 7 : 5; m.pmMax += m.id === 'lira' ? 4 : 2; m.atq += 1; m.mag += m.id === 'lira' ? 2 : 1; m.def += 1; m.pv = m.pvMax; m.pm = m.pmMax; ups.push(m.nome); novos.push(...novidades(m)); } }
+  const novos = []; for (const m of PARTY) { if (m.pv <= 0) m.pv = 1; m.pv = Math.min(m.pvMax, m.pv + Math.round(m.pvMax * .3)); m.pm = Math.min(m.pmMax, m.pm + Math.round(m.pmMax * .4)); m.exp += gain; while (m.exp >= m.expNext) { m.exp -= m.expNext; m.nv++; m.expNext = xpNivel(m.nv); m.pvMax += m.id === 'bram' ? 7 : 5; m.pmMax += m.id === 'lira' ? 4 : 2; m.atq += 1; m.mag += m.id === 'lira' ? 2 : 1; m.def += 1; m.pv = m.pvMax; m.pm = m.pmMax; ups.push(m.nome); novos.push(...novidades(m)); } }
   updParty(); renderBattleHUD();
   const exp = `+${gain} EXP` + (dobro > 1 ? ` (x${dobro}, faltam ${flags.xp.n})` : '');
-  if (ups.length) mostraNivel(exp, PARTY.filter(m => ups.includes(m.nome))); else bMsg(exp);
+  if (ups.length) mostraNivel(exp, PARTY.filter(m => ups.includes(m.nome))); else bMsg(exp); if (gain && premio.length) { const l = no('small', 'premio'); for (const [a, b] of premio) { const i = no('span'); i.append(no('span', '', a), ` +${b}%`); l.append(i); } $('bMsg').append(l); }
   if (ups.length) { sfx('lvl'); for (const u of alive('p')) if (ups.includes(u.nome)) BT.fx.push({ k: 'arte', n: 'nivel', x: u.x, y: u.y + 3, w: 72, t: 0, life: 1.6 }); }
-  await bwait(2.0); for (const t of novos) { bMsg(t); sfx('ok'); await bwait(1.7); }
+  await espera(2.0); for (const t of novos) { bMsg(t); sfx('ok'); await espera(1.7); }
   const got = rollDrops(), lst = Object.entries(got).map(([k, n]) => `${MATS[k]} x${n}`);
-  if (lst.length) { bMsg('Itens: ' + lst.join(', ') + ' → mochila'); sfx('ok'); for (const u of BT.units) if (u.side === 'e') for (let i = 0; i < 6; i++) BT.fx.push({ k: 'spark', x: u.x + (Math.random() - .5) * 14, y: u.y - 4, vx: 0, vy: -24 - Math.random() * 16, t: -Math.random() * .3, life: .9, c: '255,220,120' }); await bwait(2.0); }
+  if (lst.length) { bMsg('Itens: ' + lst.join(', ') + ' → mochila'); sfx('ok'); for (const u of BT.units) if (u.side === 'e') for (let i = 0; i < 6; i++) BT.fx.push({ k: 'spark', x: u.x + (Math.random() - .5) * 14, y: u.y - 4, vx: 0, vy: -24 - Math.random() * 16, t: -Math.random() * .3, life: .9, c: '255,220,120' }); await espera(2.0); }
   endBattle(true);
 }
-async function defeat() { BT.state = 'end'; renderMenu(); bMsg('O grupo desmaiou...'); await bwait(1.8); endBattle(false); }
+// mensagens do fim da luta: apertar ou tocar passa para a próxima
+async function espera(s) { const B = BT; B.pula = 0; await bwait(.25); for (let f = B.time + s - .25; B.time < f && !B.pula;) await bwait(.05); }
+async function defeat() { flags.ritmo = 0; BT.state = 'end'; renderMenu(); bMsg('O grupo desmaiou...'); await bwait(1.8); endBattle(false); }
 // a derrota ensina: contra um chefe, o grupo comenta o que faltou
 function falaDerrota(chefe) {
   const mata = !!AREAS[P.room], sabe = chefe && Object.values(HAB).flat().some(h => h.el === ENEMY[chefe].fraco && flags.lic?.[h.id]);
@@ -3714,13 +3812,14 @@ function endBattle(won) {
 const poe = (id, h) => { const e = $(id); if (e._h !== h) e.innerHTML = e._h = h; }; // só mexe na página quando algo mudou
 function renderBattleHUD() {
   if (!BT) return;
-  poe('bEn', BT.units.filter(u => u.side === 'e').map(u => `<div class="en${u.ko ? ' ko' : ''}${u.m.brilho || u.k === 'guardiao' || u.k === 'anciao' || u.k === 'senhor' ? ' bri' : ''}${BT.actor === u ? ' on' : ''}"><span>${u.nome} <small>Nv ${u.m.nv}</small></span><div class="bar"><i style="width:${100 * u.m.pv / u.m.pvMax}%"></i></div></div>`).join(''));
-  poe('bOrd', '<small>Ordem</small>' + [...(BT.actor && !BT.actor.ko ? [BT.actor] : []), ...turnOrder(6)].slice(0, 6).map((u, i) => `<img class="${i === 0 ? 'on' : ''}" src="${u.side === 'p' ? portraitSrc(u.id, 'neutro') : enemyIcon(u.k)}">`).join('<b>▸</b>'));
-  poe('bParty', '<div class="hd"><span>Grupo</span><span>PV</span><span>PM</span><span>Vez</span></div>' + BT.units.filter(u => u.side === 'p').map(u => { const m = u.m, vez = BT.actor === u ? 1 : clamp(1 - (u.next - (BT.actor ? BT.actor.next - 100 / BT.actor.m.vel : 0)) / (100 / m.vel), .05, 1); return `<div class="pr${BT.actor === u ? ' on' : ''}${u.ko ? ' ko' : ''}"><img src="${portraitSrc(u.id, u.ko ? 'triste' : m.pv / m.pvMax < .35 ? 'ferido' : 'neutro')}"><b>${m.nome}</b><span>${m.pv}/${m.pvMax}<div class="bar"><i style="width:${100 * m.pv / m.pvMax}%;background:${m.pv / m.pvMax < .3 ? '#e0604a' : '#7bc46a'}"></i></div></span><span>${m.pm}/${m.pmMax}<div class="bar"><i style="width:${100 * m.pm / m.pmMax}%;background:#5aa0d8"></i></div></span><span>&nbsp;<div class="bar vz"><i style="width:${100 * vez}%"></i></div></span></div>`; }).join(''));
+  poe('bEn', BT.units.filter(u => u.side === 'e').map(u => `<div class="en${u.ko ? ' ko' : ''}${u.m.brilho || u.k === 'guardiao' || u.k === 'anciao' || u.k === 'senhor' ? ' bri' : ''}${BT.actor === u ? ' on' : ''}"><span>${u.nome} <small>Nv ${u.m.nv}</small>${marcas(u)}</span><div class="bar"><i style="width:${100 * u.m.pv / u.m.pvMax}%"></i></div></div>`).join(''));
+  poe('bOrd', '<small>Ordem</small>' + [...(BT.actor && !BT.actor.ko ? [BT.actor] : []), ...turnOrder(6)].slice(0, 6).map((u, i) => `<img class="${i === 0 ? 'on' : ''}" src="${u.side === 'p' ? portraitSrc(u.id, 'neutro') : enemyIcon(u.k)}"${u.m.cor ? ` style="filter:sepia(1) saturate(3.5) hue-rotate(${matiz(u.m.cor) - 40}deg)"` : ''}>`).join('<b>▸</b>'));
+  poe('bParty', '<div class="hd"><span>Grupo</span><span>PV</span><span>PM</span><span>Vez</span></div>' + BT.units.filter(u => u.side === 'p').map(u => { const m = u.m, vez = BT.actor === u ? 1 : clamp(1 - (u.next - (BT.actor ? BT.actor.next - 100 / veloz(BT.actor) : 0)) / (100 / veloz(u)), .05, 1); return `<div class="pr${BT.actor === u ? ' on' : ''}${u.ko ? ' ko' : ''}"><img src="${portraitSrc(u.id, u.ko ? 'triste' : m.pv / m.pvMax < .35 ? 'ferido' : 'neutro')}"><b>${m.nome}</b><span>${m.pv}/${m.pvMax}<div class="bar"><i style="width:${100 * m.pv / m.pvMax}%;background:${m.pv / m.pvMax < .3 ? '#e0604a' : '#7bc46a'}"></i></div></span><span>${m.pm}/${m.pmMax}<div class="bar"><i style="width:${100 * m.pm / m.pmMax}%;background:#5aa0d8"></i></div></span><span class="efs">${marcas(u)}&nbsp;<div class="bar vz"><i style="width:${100 * vez}%"></i></div></span></div>`; }).join(''));
   const a = BT.actor && BT.actor.side === 'p' ? BT.actor : BT.units.find(u => u.id === 'kael');
   { const f = portraitSrc(a.id, a.m.pv / a.m.pvMax < .35 ? 'ferido' : 'neutro'), im = $('bPimg'); if (im._f !== f) im.src = im._f = f; } $('bPnm').textContent = a.m.nome; $('bPcl').textContent = `Nv ${a.m.nv} · ${a.m.cls}`;
   $('bPst').textContent = BT.actor && BT.actor.side === 'p' ? 'Sua vez' : BT.actor ? 'Vez de ' + BT.actor.nome : '';
 }
+const matiz = c => { const [r, g0, b] = [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)), M = Math.max(r, g0, b), d = M - Math.min(r, g0, b) || 1; return Math.round(60 * (M === r ? (g0 - b) / d + 6 : M === g0 ? (b - r) / d + 2 : (r - g0) / d + 4)) % 360; };
 let ENICON = {};
 function enemyIcon(k) {
   if (['musgo', 'besouro', 'fogo', 'guardiao', 'raiz', 'coruja', 'lobo', 'anciao', 'cabrito', 'aguia', 'gelo', 'senhor'].includes(k)) return 'retratos/ini_' + k + '.webp'; // desenhados (ferramentas/retratos.py)
@@ -3731,12 +3830,13 @@ function enemyIcon(k) {
 // quanto a habilidade causa ou cura agora, contra um alvo ou contra todos os que estão de pé
 const faixa = l => { const a = Math.max(1, Math.round(Math.min(...l) * .9)), b = Math.max(1, Math.round(Math.max(...l) * 1.1)); return a === b ? `${a}` : `${a} a ${b}`; };
 function quanto(u, h, t) {
-  if (h.tipo === 'cura') return h.id === 'despertar' ? `volta com ${Math.round(h.f * 100)}% do PV` : h.item ? `${INFO[h.item].usa[1]} ${INFO[h.item].usa[0].toUpperCase()}` : `${Math.round(baseCura(u, h.f) * .92)} a ${Math.round(baseCura(u, h.f) * 1.08)} PV`;
+  if (h.tipo === 'cura') return h.id === 'despertar' ? `volta com ${Math.round(h.f * 100)}% do PV` : `${Math.round(baseCura(u, h.f) * .92)} a ${Math.round(baseCura(u, h.f) * 1.08)} PV`;
   if (h.tipo === 'prot') return `${Math.round((1 - h.f) * 100)}% menos dano`; if (h.tipo === 'ref') return `+${Math.round((h.f - 1) * 100)}% de ataque`;
   const k = h.tipo === 'dupla' ? BT.units.find(v => v.id === 'kael') : u; const antes = k.el; k.el = h.el; const al = (t ? [t] : alive('e')).filter(e => !(CHAO.has(h.id) && e.m.voa)), r = al.length ? faixa(al.map(e => baseDmg(k, e, h.tipo === 'nat' || h.mag ? 'mag' : 'fis', h.f))) : 'erra quem voa'; k.el = antes; return r;
 }
 function detalhe(u, h, t) {
-  const c = [['Tipo', TIPOS[h.tipo], h.tipo], [h.tipo === 'cura' ? 'Cura' : ['prot', 'ref'].includes(h.tipo) ? 'Efeito' : 'Dano', quanto(u, h, t)], ['Custo', h.item ? `1 item (tem ${INFO[h.item].tem()})` : !h.pm ? 'Grátis' : h.tipo === 'dupla' ? `${h.pm} PM de cada` : `${h.pm} PM (dá ${Math.floor(u.m.pm / h.pm)}x)`], ['Alvo', t ? t.nome : ALVOS[h.alvo]]];
+  if (h.item) { const o = INFO[h.item], U = o.usa, al = U.el && (t ? [t] : alive('e')); return `<p>${o.ef}</p><dl>${[al && ['Dano', faixa(al.map(e => danoItem(U, e))), 't-' + U.el], ['Custo', `1 item (tem ${o.tem()})`], ['Alvo', t ? t.nome : ALVOS[U.alvo]]].filter(Boolean).map(([a, b, k]) => `<div><dt>${a}</dt><dd class="${k || ''}">${b}</dd></div>`).join('')}</dl>`; }
+  const c = [['Tipo', TIPOS[h.tipo], h.tipo], [h.tipo === 'cura' ? 'Cura' : ['prot', 'ref'].includes(h.tipo) ? 'Efeito' : 'Dano', quanto(u, h, t)], ['Custo', !h.pm ? 'Grátis' : h.tipo === 'dupla' ? `${h.pm} PM de cada` : `${h.pm} PM (dá ${Math.floor(u.m.pm / h.pm)}x)`], ['Alvo', t ? t.nome : ALVOS[h.alvo]]];
   return `<p>${h.desc.replace('%p', Math.round((1 - h.f) * 100) + '%')}</p><dl>${c.map(([a, b, k]) => `<div><dt>${a}</dt><dd class="${k ? 't-' + k : ''}">${b}</dd></div>`).join('')}</dl>${CHAO.has(h.id) ? '<em>Corre pelo chão: não acerta quem voa.</em>' : ''}${h.el ? `<em>Forte contra ${ELEM[h.el].onde}</em>` : ''}${h.prox ? `<em>No Nv ${h.prox[0]}, vira ${h.prox[1]}</em>` : ''}`;
 }
 const volta = (menu, sel) => ({ t: '‹ Voltar', back: 1, desc: menu === 'main' ? 'Volta para Atacar, Itens, Defender, Automático e Fugir.' : menu === 'itens' ? 'Volta para a lista de itens.' : 'Volta para a lista de ataques.', a: () => { BT.menu = menu; BT.sel = sel; BT.tlist = null; renderMenu(); } });
@@ -3747,7 +3847,7 @@ function menuItems() {
   const nIt = ITENS_BAT.reduce((s, k) => s + INFO[k].tem(), 0);
   if (BT.menu === 'main') return [
     { t: 'Atacar', desc: 'Escolha um golpe, uma magia ou uma cura.', a: () => { BT.menu = 'hab'; BT.sel = 0; renderMenu(); } },
-    { t: 'Itens', custo: `x${nIt}`, off: !nIt, desc: 'Poções, ervas e outros itens da mochila. Usar um gasta a vez.', a: () => nIt ? (BT.menu = 'itens', BT.sel = 0, renderMenu()) : bMsgFlash('A mochila não tem itens de cura.') },
+    { t: 'Itens', custo: `x${nIt}`, off: !nIt, desc: 'Curas, reforços e bombas da mochila. Usar um gasta a vez.', a: () => nIt ? (BT.menu = 'itens', BT.sel = 0, BT.pag = 0, renderMenu()) : bMsgFlash('A mochila não tem itens para a luta.') },
     { t: 'Defender', desc: u.id === 'bram' ? 'Bram chama os ataques para si e leva só metade do dano. Recupera 2 PM.' : u.id === 'kael' && EQ.kael.escudo ? 'Kael ergue o escudo: metade do dano e 25% de chance de defletir. Recupera 2 PM.' : 'Leva só metade do dano até a próxima vez e recupera 2 PM.', a: () => doAction({ k: 'defender' }) },
     { t: 'Automático', desc: 'O grupo luta sozinho, com golpes simples. Contra inimigos fortes, pode perder.', a: () => { BT.auto = 1; autoVez(u); } },
     { t: 'Fugir', desc: BT.first ? 'Não dá para fugir do treino.' : `Chance de escapar: ${Math.round(chanceFuga() * 100)}%. Se falhar, perde a vez.`, off: BT.first, a: () => BT.first ? bMsgFlash('É treino! Ninguém foge do treino.') : doAction({ k: 'fugir' }) }];
@@ -3759,11 +3859,16 @@ function menuItems() {
     });
     return [...its, volta('main', 0)];
   }
-  if (BT.menu === 'itens') return [...ITENS_BAT.filter(k => INFO[k].tem() > 0).map((k, i) => { const o = INFO[k], h = { item: k, nome: o.nome, tipo: 'cura', alvo: 'aliado', pm: 0, desc: o.usa[0] === 'pv' ? 'Recupera a vida de um amigo.' : 'Recupera a magia de um amigo.' }; return { t: o.nome, tipo: 'cura', custo: `x${o.tem()}`, h, a: () => pickTarget(h, t => doAction({ k: 'item', item: k, t }), i, 'itens') }; }), volta('main', 1)];
-  if (BT.menu === 'alvo') return [...BT.tlist.map(t => ({ t: t.nome, h: BT.th, alvo: t, custo: BT.th.item && INFO[BT.th.item].usa[0] === 'pm' ? `${t.m.pm}/${t.m.pmMax} PM` : `${t.m.pv}/${t.m.pvMax} PV`, a: () => { const cb = BT.tcb; BT.tlist = null; cb(t); } })), volta(BT.tmenu, BT.tsel)];
+  if (BT.menu === 'itens') { // seis por página, para caber no quadro
+    const l = ITENS_BAT.filter(k => INFO[k].tem() > 0), pags = Math.ceil(l.length / 6), p = BT.pag % Math.max(1, pags), caidos = BT.units.some(v => v.side === 'p' && v.ko);
+    const its = l.slice(p * 6, p * 6 + 6).map((k, i) => { const o = INFO[k], U = o.usa, h = { item: k, nome: o.nome, tipo: U.el || (U.pv || U.pm || U.volta ? 'cura' : 'ref'), alvo: U.alvo, pm: 0 }, falta = U.volta && !caidos ? 'Ninguém está desmaiado.' : U.fuga && (BT.chefe || BT.first) ? 'Não dá para fugir desta luta.' : '', vai = t => doAction({ k: 'item', item: k, t });
+      return { t: o.nome, tipo: h.tipo, custo: `x${o.tem()}`, off: !!falta, h, a: () => falta ? bMsgFlash(falta) : ['inimigo', 'aliado', 'caido'].includes(U.alvo) ? pickTarget(h, vai, i, 'itens') : vai() }; });
+    return [...its, ...(pags > 1 ? [{ t: `Mais itens (${p + 1}/${pags})`, desc: 'Mostra os outros itens da mochila.', a: () => { BT.pag = p + 1; BT.sel = 0; renderMenu(); } }] : []), volta('main', 1)];
+  }
+  if (BT.menu === 'alvo') return [...BT.tlist.map(t => ({ t: t.nome, h: BT.th, alvo: t, custo: BT.th.item && INFO[BT.th.item].usa.pm ? `${t.m.pm}/${t.m.pmMax} PM` : `${t.m.pv}/${t.m.pvMax} PV`, a: () => { const cb = BT.tcb; BT.tlist = null; cb(t); } })), volta(BT.tmenu, BT.tsel)];
   return [];
 }
-const ITENS_BAT = ['erva', 'pocao', 'tonico', 'amora', 'cogumelo']; // o que dá para usar na batalha
+const ITENS_BAT = ['erva', 'pocao', 'elixir', 'tonico', 'cogumelo', 'aurora', 'amora', 'espeto', 'mirtilo', 'azulina', 'unguento', 'brasa', 'polume', 'trovao', 'teia', 'fumaca']; // o que dá para usar na batalha
 function pickTarget(h, cb, sel, menu = 'hab') { BT.tmenu = menu; BT.tlist = h.alvo === 'inimigo' ? alive('e') : BT.units.filter(u => u.side === 'p' && !!u.ko === (h.alvo === 'caido')); BT.th = h; BT.tsel = sel; BT.tcb = cb; BT.menu = 'alvo'; BT.sel = 0; renderMenu(); }
 // os golpes sem arte própria saem de uma folha só, na ordem abaixo
 const NOVOS = 'salto furia despertar brasa chama malho alvorada clarao rugido trovao relampago marreta'.split(' '), MEDALHOES = {};
@@ -3798,6 +3903,7 @@ addEventListener('resize', () => cabeNoBotao($('bMenu')));
 function battleSel(d) { const n = menuItems().length; if (!n) return; BT.sel = (BT.sel + d + n) % n; renderMenu(); sfx('tick'); }
 function fxCombo(t, n) { BT.fx.push({ k: 'num', x: t.x + 14, y: t.y - 44, txt: n + ' golpes!', col: n === 3 ? '#ffd860' : '#ffe8c0', sub: '', t: 0, life: .9 }); }
 function battleA() {
+  if (BT && BT.state === 'end') { BT.pula = 1; return; }
   if (BT && BT.comboWin) { if (BT.comboWin.t > .04) BT.comboWin.ok = 1; return; } if (BT && BT.auto) return; const it = menuItems()[BT.sel]; if (it) { sfx('ok'); it.a(); } }
 function battleB() { const it = menuItems().find(i => i.back); if (it) { sfx('ok'); it.a(); } }
 function battleKey(e) {
@@ -3844,9 +3950,9 @@ function drawEnemy(x, u, icon) {
   if (calmo) { // o quadro seguinte entra aos poucos no fim de cada tempo, e o corpo respira sem parar
     const f = clamp((passo % 1 - .6) / .4, 0, 1), r = voa ? 0 : Math.sin(t0 * 2.4 + (u.ph || 0));
     x.save(); x.translate(X, Y); x.scale(1 - .012 * r, 1 + .022 * r); x.translate(-X, -Y);
-    quadroIni(x, u.k, row, col, X, Y); if (f > 0 && !u.prep && (row === 0 || row >= 4)) { x.globalAlpha *= f; quadroIni(x, u.k, row, (col + 1) % 4, X, Y); } // só funde poses quase iguais, nunca a pose armada do chefe
+    quadroIni(x, u.img || u.k, row, col, X, Y); if (f > 0 && !u.prep && (row === 0 || row >= 4)) { x.globalAlpha *= f; quadroIni(x, u.img || u.k, row, (col + 1) % 4, X, Y); } // só funde poses quase iguais, nunca a pose armada do chefe
     x.restore();
-  } else quadroIni(x, u.k, row, col, X, u.moving && !icon && !voa ? Y - Math.abs(Math.sin(t0 * 11)) * 2 : Y, icon && u.k === 'besouro' ? .7 : 1);
+  } else quadroIni(x, u.img || u.k, row, col, X, u.moving && !icon && !voa ? Y - Math.abs(Math.sin(t0 * 11)) * 2 : Y, icon && u.k === 'besouro' ? .7 : 1);
   if (u.flash) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = u.flash * .7; glow(x, X, u.y - 14, 18, '255,255,255', .9); }
   x.restore();
 }
@@ -4033,7 +4139,7 @@ const SLOTS = [['arma', 'Arma'], ['escudo', 'Escudo'], ['acess', 'Acessório']];
 const OWN = new Set(); const EQ = { kael: {}, lira: { arma: 'cajado' }, bram: { arma: 'machadinha' } };
 function giveItem(...ids) { for (const id of ids) OWN.add(id); flags.own = [...OWN]; updEquipBtn(); }
 function bonus(id, k) { let v = 0; const e = EQ[id]; if (!e) return 0; for (const s in e) { const it = ITEMS[e[s]]; if (it && it[k]) v += it[k]; } return v; }
-const stt = (u, k) => u.m[k] + (u.side === 'p' ? bonus(u.id, k) : 0);
+const stt = (u, k) => (u.m[k] + (u.side === 'p' ? bonus(u.id, k) : 0)) * (u.est ? k === 'def' ? u.est.pele ? 1.4 : 1 : u.est.forca ? 1.25 : 1 : 1);
 const has = (id, item) => EQ[id] && Object.values(EQ[id]).includes(item);
 function updEquipBtn() {}
 // quanto o corpo sobe em cada quadro parado ou andando (medido nas folhas do trio): a arma e o escudo sobem junto
@@ -4249,13 +4355,24 @@ function axe(x, x0, y0, x1, y1, f, item = EQ.bram.arma) { const L = Math.hypot(x
 // ----- tela de equipamento (menu de pausa) -----
 let eqWho = 'kael';
 // ---------- Inventário: Mochila, Equipamentos, Itens de missão e Materiais ----------
-// usa: o que o item faz fora da batalha. Item novo: uma linha aqui (e um desenho em ICONE, se precisar).
+// usa: o que o consumível faz (alvo; pv e pm: [mínimo, parte do total]; est: efeito de ESTADOS; el e dano: bomba; volta: levanta caído). ef: a frase que explica.
+// Regra do Igor (27/12): cada consumível tem função própria, nada de vários itens que só curam. Item novo: uma linha aqui, em ITENS_BAT, em MATS e o desenho em ui/item_*.png (ferramentas/consumiveis.py).
 const INFO = {
-  erva: { nome: 'Erva Medicinal', aba: 'mochila', tem: () => BAG.erva, tira: () => BAG.erva--, usa: ['pv', 20], desc: 'Folhas amargas que fecham feridas. Também pode ser usada na batalha.' },
-  amora: { aba: 'mochila', usa: ['pv', 8], desc: 'Doce e madura. Boa para comer no caminho.' },
-  cogumelo: { aba: 'mochila', usa: ['pm', 6], desc: 'Tem gosto de terra molhada e clareia a mente.' },
-  pocao: { aba: 'mochila', usa: ['pv', 45], desc: 'Feita na Oficina do Elias, com essência e amoras. Também pode ser usada na batalha.' },
-  tonico: { aba: 'mochila', usa: ['pm', 15], desc: 'Feito na Oficina do Elias. Amargo, mas devolve a magia. Também pode ser usado na batalha.' },
+  erva: { nome: 'Erva Medicinal', aba: 'mochila', tem: () => BAG.erva, tira: () => BAG.erva--, usa: { alvo: 'aliado', pv: [20, .25], limpa: 1 }, ef: 'Cura um pouco e tira veneno, queimadura e outros efeitos ruins.', desc: 'Folhas amargas que fecham feridas e limpam o sangue.' },
+  amora: { aba: 'mochila', usa: { alvo: 'aliado', est: 'regen' }, ef: 'Regeneração: recupera um pouco de PV em cada uma das 3 próximas vezes.', desc: 'Doce e madura. Vai dando energia aos poucos.' },
+  cogumelo: { aba: 'mochila', usa: { alvo: 'aliado', pm: [6, .2] }, ef: 'Recupera um pouco de PM de um amigo.', desc: 'Tem gosto de terra molhada e clareia a mente.' },
+  pocao: { aba: 'mochila', usa: { alvo: 'aliado', pv: [45, .5] }, ef: 'Recupera pelo menos metade do PV de um amigo.', desc: 'Feita na Oficina do Elias, com essência e amoras.' },
+  tonico: { aba: 'mochila', usa: { alvo: 'aliado', pm: [15, .5] }, ef: 'Recupera pelo menos metade do PM de um amigo.', desc: 'Feito na Oficina do Elias. Amargo, mas devolve a magia.' },
+  espeto: { aba: 'mochila', usa: { alvo: 'aliado', est: 'forca' }, ef: 'Força: ataque e magia 25% maiores nas 3 próximas vezes.', desc: 'Carne assada na brasa. Ninguém luta bem de barriga vazia, diz o Bram.' },
+  brasa: { aba: 'mochila', usa: { alvo: 'todos', el: 'fogo', dano: [10, 3.5] }, ef: 'Fogo em todos os inimigos. Pode deixar queimadura.', desc: 'Um frasco que esquenta a mão. Jogue longe.' },
+  fumaca: { aba: 'mochila', campo: 'calma', usa: { alvo: 'fuga', fuga: 1 }, ef: 'Na luta, foge na certa. No mapa, afasta os encontros por um bom trecho.', desc: 'Faz uma nuvem grossa e cheira a cogumelo queimado.' },
+  isca: { aba: 'mochila', campo: 'isca', ef: 'No capim alto, atrai logo um bando com um inimigo brilhante e mais chance de raros.', desc: 'Um bolinho de carne e amora. As criaturas sentem o cheiro de longe.' },
+  polume: { aba: 'mochila', usa: { alvo: 'todos', el: 'luz', dano: [8, 3], est: 'cego' }, ef: 'Luz em todos os inimigos. Eles ficam cegos e erram mais golpes.', desc: 'Pó de pena de coruja-lume. Brilha até de olho fechado.' },
+  aurora: { aba: 'mochila', usa: { alvo: 'caido', volta: .5 }, ef: 'Levanta um amigo desmaiado com metade do PV.', desc: 'Feito com a flor que abre à noite. Tem cheiro de manhã.' },
+  unguento: { aba: 'mochila', campo: 'grupo', usa: { alvo: 'grupo', est: 'pele' }, ef: 'Proteção no time todo: defesa 40% maior nas 3 próximas vezes.', desc: 'Casca moída com raiz. Deixa a pele dura como tronco.' },
+  trovao: { aba: 'mochila', usa: { alvo: 'inimigo', el: 'raio', dano: [22, 8], est: 'tonto' }, ef: 'Raio forte em um inimigo, que perde a vez. Chefes não ficam atordoados.', desc: 'Um cristal da montanha com uma tempestade dentro.' },
+  teia: { aba: 'mochila', usa: { alvo: 'todos', est: 'lento' }, ef: 'Lentidão: todos os inimigos demoram mais para agir.', desc: 'Líquen e lã trançados. Gruda em tudo.' },
+  elixir: { aba: 'mochila', campo: 'grupo', usa: { alvo: 'grupo', pv: [60, .6], pm: [20, .6], limpa: 1 }, ef: 'Recupera boa parte do PV e do PM do time todo e tira efeitos ruins.', desc: 'Raro. Guarda a neve, o gelo e o sol do Pico em um só gole.' },
   runaguardiao: { nome: 'Runa do Guardião', aba: 'missao', tem: () => flags.guardiao ? 1 : 0, desc: 'Estava no peito do Guardião de Musgo. Tem a mesma marca do pingente do avô do Kael.' },
   pingente: { nome: 'Pingente de Ferro', aba: 'missao', tem: () => OWN.has('pingente') ? 1 : 0, desc: 'Era do avô do Kael. A runa é igual à da pedra velha perto da floresta. Também pode ser equipado como acessório.' },
   pao: { nome: 'Pão de mel', aba: 'missao', tem: () => flags.pao && !flags.trio ? 1 : 0, desc: 'Feito pela Vó Maren. É para levar ao Bram, na praça.' },
@@ -4272,7 +4389,7 @@ const INFO = {
   seiva: { aba: 'materiais', desc: 'Seiva da floresta antiga. Serve para fazer poções fortes.' },
   chifre: { aba: 'materiais', desc: 'Lasca do chifre do Ancião, com a runa ainda acesa.' },
   prata: { aba: 'materiais', desc: 'Flor prateada da Floresta da Névoa. Serve para fazer poções fortes.' },
-  mirtilo: { aba: 'mochila', usa: ['pm', 8], desc: 'Azedo e gelado. Desperta a cabeça.' },
+  mirtilo: { aba: 'mochila', usa: { alvo: 'aliado', est: 'pressa' }, ef: 'Pressa: a vez chega mais rápido por 3 vezes.', desc: 'Azedo e gelado. Desperta o corpo inteiro.' },
   dourado: { aba: 'mochila', xp: [2, 5], desc: 'Cogumelo raro e quente. Quem come aprende mais rápido: o grupo ganha o dobro de experiência nas próximas 5 batalhas.' },
   chifrepedra: { aba: 'materiais', desc: 'Chifre pesado de um Cabrito de Rocha. Serve para reforçar armas.' },
   penagelo: { aba: 'materiais', desc: 'Pena da Águia do Vento. Leve e fria.' },
@@ -4280,7 +4397,7 @@ const INFO = {
   la: { aba: 'materiais', desc: 'Lã grossa da montanha. Daria um bom agasalho.' },
   garra: { aba: 'materiais', desc: 'Garra de cristal do Senhor do Pico.' },
   edelvais: { aba: 'materiais', desc: 'Flor branca que só nasce na neve. Serve para fazer poções fortes.' },
-  azulina: { aba: 'mochila', usa: ['pm', 10], desc: 'Doce e gelada. Desperta a cabeça.' },
+  azulina: { aba: 'mochila', usa: { alvo: 'aliado', est: 'pele' }, ef: 'Proteção: defesa 40% maior nas 3 próximas vezes.', desc: 'Doce e gelada. A pele fica firme como gelo.' },
   liquen: { aba: 'materiais', desc: 'Líquen prateado das pedras altas. Serve para fazer poções.' },
   cristal: { aba: 'materiais', desc: 'Cristal azul da montanha. Guarda um brilho frio.' },
   lume: { aba: 'materiais', desc: 'Flor rara que acende à noite. Serve para fazer poções fortes.' },
@@ -4290,7 +4407,7 @@ INFO.diario = { aba: 'mochila', nome: 'Diário do Kael', desc: 'Um caderno de ca
 for (const k in INFO) { const o = INFO[k]; o.nome ||= MATS[k]; o.tem ||= () => MAT[k] || 0; o.tira ||= () => { MAT[k]--; if (!MAT[k]) delete MAT[k]; flags.mat = { ...MAT }; }; }
 const ABAS = [['mochila', 'Mochila'], ['equip', 'Equipamentos'], ['golpes', 'Golpes'], ['missao', 'Itens de missão'], ['materiais', 'Materiais']], VAZIO = { mochila: 'A mochila está vazia. Colha plantas nos campos para encher.', missao: 'Nenhum item de missão agora.', materiais: 'Nenhum material ainda. Inimigos e plantas raras deixam materiais.' };
 let invAba = 'mochila', invItem = '', invFoco = '', invDireto = false; // invDireto: aberto pelo atalho, então fecha direto no jogo
-const ICONES_PNG = new Set('diario mapacampos chifrepedra penagelo nucleo la garra edelvais azulina liquen cristal casca pena presa seiva chifre prata mirtilo dourado espada espadaref cajado cajadoruna machadinha clava escudo escudocasca pingente amuleto erva amora cogumelo pocao tonico runaguardiao pao carne essencia metal runa madeira moeda raiz lume'.split(' '));
+const ICONES_PNG = new Set('espeto brasa fumaca isca polume aurora unguento trovao teia elixir diario mapacampos chifrepedra penagelo nucleo la garra edelvais azulina liquen cristal casca pena presa seiva chifre prata mirtilo dourado espada espadaref cajado cajadoruna machadinha clava escudo escudocasca pingente amuleto erva amora cogumelo pocao tonico runaguardiao pao carne essencia metal runa madeira moeda raiz lume'.split(' '));
 const icone = k => ICONES_PNG.has(k) ? `ui/item_${k}.png` : desenhaIcone(k); // desenhos em icones.js
 // ---------- Mapa (M): o que já foi visto aparece; o resto fica coberto ----------
 const LUGARES = [ // [id, nome, x, y] — cada um entra no mapa quando o grupo chega perto
@@ -4488,18 +4605,29 @@ function renderInv() {
     anotaVistos();
     const l = Object.keys(INFO).filter(k => INFO[k].aba === invAba && INFO[k].tem() > 0); if (!l.includes(invItem)) invItem = l[0] || '';
     $('invGrade').innerHTML = l.length ? l.map(k => `<button data-it="${k}" data-k="it:${k}" class="${k === invItem ? 'on' : ''}" aria-label="${INFO[k].nome}"><img src="${icone(k)}" alt="">${k === 'diario' ? '' : `<em>${INFO[k].tem()}</em>`}</button>`).join('') + '<i></i>'.repeat(Math.max(20, Math.ceil(l.length / 5) * 5) - l.length) : `<p>${VAZIO[invAba]}</p>` + '<i></i>'.repeat(10);
-    const o = INFO[invItem], cheio = m => m[o.usa[0]] >= m[o.usa[0] + 'Max'], q = o?.usa && (o.usa[0] === 'pv' ? 'PV' : 'PM');
-    $('invDet').innerHTML = !o ? '' : `<div class="cab"><img src="${icone(invItem)}" alt=""><div><b>${o.nome}</b><small>${invItem === 'diario' ? 'Registro' : `${o.tem()} ${o.tem() > 1 ? 'unidades' : 'unidade'}`}</small></div></div><p>${o.desc}</p>` + (invItem === 'diario' ? '<button class="abre" data-diario="1" data-k="diario">Abrir o diário</button>' : '') + (o.xp ? (flags.xp?.n > 0 ? `<p class="ef">Experiência x${flags.xp.x}: faltam ${flags.xp.n} batalhas.</p>` : BT ? '' : '<button class="abre" data-xp="1" data-k="xp">Comer</button>') : '') + (o.usa ? `<p class="ef">Recupera ${o.usa[1]} ${q}</p>` + (BT ? '<p>Na batalha, use os itens pelo menu Atacar.</p>' : `<u>Usar em</u><div class="qm">${grupoInv().map(m => `<button data-us="${m.id}" data-k="us:${m.id}" class="${cheio(m) ? 'off' : ''}"><img src="${portraitSrc(m.id, 'neutro')}" alt=""><span>${m.nome}<small>${m[o.usa[0]]}/${m[o.usa[0] + 'Max']} ${q}</small></span></button>`).join('')}</div>`) : '');
+    const o = INFO[invItem], U = o?.usa, naBolsa = U && !BT, membro = naBolsa && U.alvo === 'aliado', pronto = m => U.est && flags.prep?.[m.id]?.[U.est], cheio = m => U.est ? pronto(m) : U.pv ? m.pv >= m.pvMax : m.pm >= m.pmMax, linha = m => U.est ? pronto(m) ? 'Pronto' : 'Próxima batalha' : U.pv ? `${m.pv}/${m.pvMax} PV` : `${m.pm}/${m.pmMax} PM`;
+    $('invDet').innerHTML = !o ? '' : `<div class="cab"><img src="${icone(invItem)}" alt=""><div><b>${o.nome}</b><small>${invItem === 'diario' ? 'Registro' : `${o.tem()} ${o.tem() > 1 ? 'unidades' : 'unidade'}`}</small></div></div><p>${o.desc}</p>` + (invItem === 'diario' ? '<button class="abre" data-diario="1" data-k="diario">Abrir o diário</button>' : '') + (o.xp ? (flags.xp?.n > 0 ? `<p class="ef">Experiência x${flags.xp.x}: faltam ${flags.xp.n} batalhas.</p>` : BT ? '' : '<button class="abre" data-xp="1" data-k="xp">Comer</button>') : '')
+      + (o.ef ? `<p class="ef">${o.ef}</p>` : '') + (U && BT ? '<p>Na batalha, use os itens pelo menu Itens.</p>' : o.campo ? `<button class="abre" data-xp="1" data-k="xp">${o.campo === 'grupo' ? 'Usar no grupo' : 'Usar agora'}</button>` : membro ? `<u>Usar em</u><div class="qm">${grupoInv().map(m => `<button data-us="${m.id}" data-k="us:${m.id}" class="${cheio(m) ? 'off' : ''}"><img src="${portraitSrc(m.id, 'neutro')}" alt=""><span>${m.nome}<small>${linha(m)}</small></span></button>`).join('')}</div>` : naBolsa ? '<p>Só funciona na batalha, pelo menu Itens.</p>' : '');
   }
   $('invDica').textContent = tecla('', '1 a 5 trocam de aba, setas escolhem, Espaço confirma, I fecha.'); focoInv();
 }
 function focoInv() { const bs = [...$('equip').querySelectorAll('button')].filter(b => b.offsetParent); let a = bs.find(b => b.dataset.k === invFoco); if (!a) { a = bs.find(b => b.dataset.k === 'aba:' + invAba); invFoco = a?.dataset.k || ''; } for (const b of bs) b.classList.toggle('foco', !!KB && b === a); return [bs, a]; }
+function guardaEfeito(m, k) { ((flags.prep ||= {})[m.id] ||= {})[k] = 1; } // comido antes da luta: começa a valer na próxima
+function usaNoMapa(o) {
+  if (BT || o.tem() < 1) return; const U = o.usa;
+  if (o.campo === 'isca') { if (!flags.trio || !flags.treino) return toast('Melhor esperar o grupo estar pronto para lutar.'); if (!inTall(P.x, P.y)) return toast('Use a isca no meio do capim alto.'); flags.isca = 1; encAcc = 0; encNeed = 26; o.tira(); sfx('spore'); closeEquip(); return toast('O cheiro da isca se espalha pelo capim...'); }
+  if (o.campo === 'calma') { encAcc = -1600; o.tira(); sfx('spore'); toast('A fumaça afasta as criaturas por um bom trecho.'); return renderInv(); }
+  const l = grupoInv(); if (U.est ? l.every(m => flags.prep?.[m.id]?.[U.est]) : l.every(m => m.pv >= m.pvMax && m.pm >= m.pmMax)) return toast('O grupo não precisa disso agora.');
+  for (const m of l) { if (U.est) guardaEfeito(m, U.est); for (const k of ['pv', 'pm']) if (U[k]) m[k] = Math.min(m[k + 'Max'], m[k] + quantoCura(m, k, U[k])); } o.tira(); updParty(); sfx('heal'); toast(U.est ? 'Efeito pronto para a próxima batalha!' : 'O grupo recuperou as forças!'); renderInv();
+}
 function comeXP() {
-  const o = INFO[invItem]; if (!o?.xp || BT || o.tem() < 1 || flags.xp?.n > 0) return; const [x, n] = o.xp; o.tira(); flags.xp = { x, n }; sfx('lvl'); toast(`Experiência x${x} nas próximas ${n} batalhas!`); autoSalva(); renderInv();
+  const o = INFO[invItem]; if (o?.campo) return usaNoMapa(o); if (!o?.xp || BT || o.tem() < 1 || flags.xp?.n > 0) return; const [x, n] = o.xp; o.tira(); flags.xp = { x, n }; sfx('lvl'); toast(`Experiência x${x} nas próximas ${n} batalhas!`); autoSalva(); renderInv();
 }
 function usaItem(id) {
-  const o = INFO[invItem], m = PARTY.find(p => p.id === id); if (!o?.usa || !m || BT || o.tem() < 1) return; const [k, n] = o.usa, falta = m[k + 'Max'] - m[k];
-  if (falta <= 0) return toast(`${m.nome} já está com ${k === 'pv' ? 'o PV' : 'o PM'} cheio.`); const v = Math.min(n, falta); m[k] += v; o.tira(); updParty(); sfx('heal'); toast(`${m.nome} recuperou ${v} ${k === 'pv' ? 'PV' : 'PM'}`); renderInv();
+  const o = INFO[invItem], m = PARTY.find(p => p.id === id); if (!o?.usa || !m || BT || o.tem() < 1) return; const U = o.usa;
+  if (U.est) { if (flags.prep?.[id]?.[U.est]) return toast(`${m.nome} já está com esse efeito pronto.`); guardaEfeito(m, U.est); o.tira(); sfx('heal'); toast(`${m.nome} começa a próxima batalha com ${ESTADOS[U.est].nome}.`); return renderInv(); }
+  const k = U.pv ? 'pv' : 'pm', falta = m[k + 'Max'] - m[k];
+  if (falta <= 0) return toast(`${m.nome} já está com ${k === 'pv' ? 'o PV' : 'o PM'} cheio.`); const v = Math.min(quantoCura(m, k, U[k]), falta); m[k] += v; o.tira(); updParty(); sfx('heal'); toast(`${m.nome} recuperou ${v} ${k === 'pv' ? 'PV' : 'PM'}`); renderInv();
 }
 const numAba = e => ['1', '2', '3', '4', '5'].indexOf(/^(Digit|Numpad)/.test(e.code) ? e.code.slice(-1) : '');
 function trocaAba(k) { diario = null; invAba = k; invFoco = 'aba:' + k; sfx('tick'); renderInv(); }
@@ -4661,11 +4789,14 @@ function abreOficina() { // a tela escurece, e a carroça vai para a vila
 // receitas: cada etapa libera um grupo. Etapa 1 usa só o que se acha na Rota 1; lugar novo libera a próxima.
 const RECEITAS = [
   { id: 'pocao', etapa: 1, usa: { essencia: 1, amora: 2 } }, { id: 'tonico', etapa: 1, usa: { raiz: 1, cogumelo: 1 } },
+  { id: 'espeto', etapa: 1, usa: { carne: 2, madeira: 1 } }, { id: 'brasa', etapa: 1, usa: { essencia: 1, madeira: 2 } }, { id: 'fumaca', etapa: 1, usa: { cogumelo: 1, essencia: 1 } }, { id: 'isca', etapa: 1, usa: { carne: 1, amora: 1, moeda: 5 } },
+  { id: 'polume', etapa: 3, usa: { pena: 1, essencia: 1 } }, { id: 'unguento', etapa: 3, usa: { casca: 2, raiz: 1 } }, { id: 'aurora', etapa: 3, usa: { prata: 1, seiva: 1 } },
+  { id: 'trovao', etapa: 4, usa: { cristal: 1, penagelo: 1 } }, { id: 'teia', etapa: 4, usa: { liquen: 1, la: 1 } }, { id: 'elixir', etapa: 4, usa: { edelvais: 1, nucleo: 1, lume: 1 } },
   { id: 'espadaref', etapa: 1, usa: { metal: 2, madeira: 2, moeda: 6 } }, { id: 'cajadoruna', etapa: 1, usa: { runa: 1, essencia: 2, moeda: 6 } }, { id: 'clava', etapa: 1, usa: { madeira: 4, metal: 1, moeda: 6 } },
   { id: 'escudocasca', etapa: 2, usa: { metal: 4, madeira: 2, moeda: 12 } }, { id: 'amuleto', etapa: 2, usa: { lume: 1, runa: 1, moeda: 12 } },
 ];
 let lojaSel = 0;
-const receitas = () => RECEITAS.filter(r => r.etapa === 1 || flags.runaVista), podeFazer = r => Object.entries(r.usa).every(([k, n]) => (MAT[k] || 0) >= n);
+const etapaAberta = { 1: () => 1, 2: () => flags.runaVista, 3: () => flags.mata, 4: () => flags.monte }, receitas = () => RECEITAS.filter(r => etapaAberta[r.etapa]()), podeFazer = r => Object.entries(r.usa).every(([k, n]) => (MAT[k] || 0) >= n);
 function abreLoja() { if (mode !== 'play') return; togglePause(true); $('pause').classList.remove('on'); $('loja').classList.add('on'); lojaSel = 0; renderLoja(); }
 function fechaLoja() { togglePause(false); sfx('ok'); autoSalva(); }
 const NOMES_AT = { atq: 'Ataque', def: 'Defesa', mag: 'Magia' }, dono = id => Object.keys(EQ).find(k => Object.values(EQ[k]).includes(id));
@@ -4673,8 +4804,8 @@ function renderLoja() {
   const l = receitas(), r = l[lojaSel], it = ITEMS[r.id], tem = it && OWN.has(r.id), usando = tem && dono(r.id), q = PARTY.find(p => p.id === it?.quem[0]);
   $('lojaMo').innerHTML = `<img src="${icone('moeda')}" alt="Moedas">${MAT.moeda || 0}`;
   $('lojaL').innerHTML = l.map((r, i) => { const t = ITEMS[r.id] && OWN.has(r.id), ok = t || podeFazer(r); return `<button data-r="${i}" class="${i === lojaSel ? 'on' : ''}${ok ? '' : ' fal'}"><img src="${icone(r.id)}" alt=""><span>${(ITEMS[r.id] || INFO[r.id]).nome}</span><em>${t ? 'Feito' : ok ? 'Dá para fazer' : 'Falta material'}</em></button>`; }).join('') + `<small>${flags.runaVista ? 'Mais receitas chegam com a próxima rota.' : 'Elias promete peças melhores quando a ponte do rio Claro abrir.'}</small>`;
-  let ef; if (it) { const cur = ITEMS[EQ[q.id][it.slot]]; ef = Object.keys(NOMES_AT).filter(k => it[k] || cur?.[k]).map(k => { const d = (it[k] || 0) - (cur && cur !== it ? cur[k] || 0 : 0); return `${NOMES_AT[k]} +${it[k] || 0}${cur && cur !== it ? ` (${d >= 0 ? '+' : ''}${d})` : ''}`; }).join(' · '); } else ef = `Recupera ${INFO[r.id].usa[1]} ${INFO[r.id].usa[0].toUpperCase()}`;
-  $('lojaD').innerHTML = `<div class="cab"><img src="${icone(r.id)}" alt=""><div><b>${(it || INFO[r.id]).nome}</b>${it ? it.quem.length > 1 ? 'Qualquer um do grupo' : 'Para ' + q.nome : `Você tem ${INFO[r.id].tem()}`}</div></div><p>${it ? it.desc : r.id === 'pocao' ? 'Cura bastante, dentro e fora da batalha.' : 'Devolve a magia, dentro e fora da batalha.'}</p><p class="ef">${ef}</p>` + (tem ? '' : `<ul>${Object.entries(r.usa).map(([k, n]) => `<li class="${(MAT[k] || 0) < n ? 'no' : ''}"><img src="${icone(k)}" alt=""><span>${MATS[k]}</span><i>${MAT[k] || 0}/${n}</i></li>`).join('')}</ul>`) + `<button data-ok="1" class="${tem ? usando ? 'off' : '' : podeFazer(r) ? '' : 'off'}">${tem ? usando ? 'Em uso' : 'Equipar' : 'Fazer'}</button>`;
+  let ef; if (it) { const cur = ITEMS[EQ[q.id][it.slot]]; ef = Object.keys(NOMES_AT).filter(k => it[k] || cur?.[k]).map(k => { const d = (it[k] || 0) - (cur && cur !== it ? cur[k] || 0 : 0); return `${NOMES_AT[k]} +${it[k] || 0}${cur && cur !== it ? ` (${d >= 0 ? '+' : ''}${d})` : ''}`; }).join(' · '); } else ef = INFO[r.id].ef;
+  $('lojaD').innerHTML = `<div class="cab"><img src="${icone(r.id)}" alt=""><div><b>${(it || INFO[r.id]).nome}</b>${it ? it.quem.length > 1 ? 'Qualquer um do grupo' : 'Para ' + q.nome : `Você tem ${INFO[r.id].tem()}`}</div></div><p>${(it || INFO[r.id]).desc}</p><p class="ef">${ef}</p>` + (tem ? '' : `<ul>${Object.entries(r.usa).map(([k, n]) => `<li class="${(MAT[k] || 0) < n ? 'no' : ''}"><img src="${icone(k)}" alt=""><span>${MATS[k]}</span><i>${MAT[k] || 0}/${n}</i></li>`).join('')}</ul>`) + `<button data-ok="1" class="${tem ? usando ? 'off' : '' : podeFazer(r) ? '' : 'off'}">${tem ? usando ? 'Em uso' : 'Equipar' : 'Fazer'}</button>`;
   $('lojaDica').textContent = tecla('', 'Setas para escolher, Espaço para fazer, X para fechar.'); $('lojaL').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 function fazReceita() {
@@ -5120,9 +5251,9 @@ function paintMacico(x, bola) {
 // cada rota de trilha tem o seu chão, capim, protetor, lutas e retorno da derrota
 const AREAS = {
   mata: { w: MATA.w, h: MATA.h, trilhas: TRILHAS_MATA, clareira: CLAREIRA_MATA, tall: TALL_MATA, tg: TG_MATA, tgr: TGR_MATA, chefe: 'anciao', ponto: ANC, nvChefe: 7, nv: [4, 7], volta: [550, 110], fauna: 1, tipos: TIPOS_MATA,
-    nome: 'Floresta da Névoa', tint: [.84, .95, .94], mapa: 'Mapa ganho do Ancião da Mata', comps: [['raiz', 'raiz'], ['coruja', 'raiz'], ['lobo', 'raiz'], ['lobo', 'coruja'], ['raiz', 'coruja', 'raiz']] },
-  monte: { w: MONTE.w, h: MONTE.h, trilhas: TRILHAS_MONTE, clareira: CLAREIRA_MONTE, tall: [[176, 870, 96, 48], [430, 700, 100, 72], [590, 420, 110, 76], [900, 496, 110, 60], [300, 560, 90, 60], [742, 384, 90, 56]], tg: TG_MONTE, tgr: TGR_MONTE, chefe: 'senhor', ponto: PICO, nvChefe: 8, nv: [6, 8], volta: [70, 934], neve: 1, fauna: 1, tipos: TIPOS_MONTE,
-    nome: 'Montanha do Pico', tint: [.9, .94, 1], mapa: 'Mapa ganho do Senhor do Pico', comps: [['cabrito', 'cabrito'], ['aguia', 'cabrito'], ['gelo', 'cabrito'], ['gelo', 'aguia'], ['cabrito', 'aguia', 'cabrito']] },
+    nome: 'Floresta da Névoa', tint: [.84, .95, .94], mapa: 'Mapa ganho do Ancião da Mata', comps: [['raiz', 'raiz'], ['coruja', 'raiz'], ['lobo', 'raiz'], ['lobo', 'coruja'], ['raiz', 'coruja', 'raiz'], ['lobo'], ['coruja', 'coruja'], ['lobo', 'lobo'], ['raiz', 'lobo', 'coruja'], ['raiz', 'coruja', 'raiz', 'coruja']] },
+  monte: { w: MONTE.w, h: MONTE.h, trilhas: TRILHAS_MONTE, clareira: CLAREIRA_MONTE, tall: [[176, 870, 96, 48], [430, 700, 100, 72], [590, 420, 110, 76], [900, 496, 110, 60], [300, 560, 90, 60], [742, 384, 90, 56]], tg: TG_MONTE, tgr: TGR_MONTE, chefe: 'senhor', ponto: PICO, nvChefe: 8, nv: [6, 10], volta: [70, 934], neve: 1, fauna: 1, tipos: TIPOS_MONTE,
+    nome: 'Montanha do Pico', tint: [.9, .94, 1], mapa: 'Mapa ganho do Senhor do Pico', comps: [['cabrito', 'cabrito'], ['aguia', 'cabrito'], ['gelo', 'cabrito'], ['gelo', 'aguia'], ['cabrito', 'aguia', 'cabrito'], ['gelo'], ['aguia', 'aguia'], ['gelo', 'gelo'], ['aguia', 'gelo', 'cabrito'], ['cabrito', 'aguia', 'cabrito', 'aguia']] },
 };
 const PONTOS = [
   ['amora', 'a', 2434, 350], ['amora', 'a', 2456, 334], ['amora', 'a', 2484, 333], ['amora', 'a', 2508, 346], ['amora', 'a', 2514, 370], ['amora', 'a', 2432, 376], ['erva', 'e', 2464, 362], ['erva', 'e', 2484, 366],
@@ -5276,6 +5407,7 @@ function desempacota(s) {
   s = copia(s); const troca = (o, n) => { for (const k in o) delete o[k]; Object.assign(o, n || {}); };
   troca(flags, s.flags); if (flags.mata) flags.prologo = 1; /* saves de antes do fim do prólogo */ troca(BAG, s.bag); troca(MAT, s.mat); for (const k of ['pocao', 'tonico']) if (BAG[k]) { MAT[k] = (MAT[k] || 0) + BAG[k]; delete BAG[k]; flags.mat = { ...MAT }; } /* de baús antigos, que guardavam no lugar errado */ for (const k of ['kael', 'lira', 'bram']) EQ[k] = s.eq?.[k] || {}; OWN.clear(); for (const i of s.own || []) if (ITEMS[i]) OWN.add(i); updEquipBtn();
   for (const m of PARTY) for (const n of NUMS) if (Number.isFinite(s.grupo[m.id]?.[n])) m[n] = s.grupo[m.id][n];
+  for (const m of PARTY) { const q = xpNivel(m.nv); if (m.expNext !== q) { m.exp = Math.min(q - 1, Math.round(m.exp / m.expNext * q)); m.expNext = q; } } // jogos salvos com a escala antiga: mantém a parte do nível já andada
   const sol = rooms.vila.solid; BUSH.forEach((b, i) => { const c = (s.cortados || []).includes(i), j = sol.indexOf(b.sol); b.cut = c ? 1 : 0; b.hp = undefined; if (c && j >= 0) sol.splice(j, 1); if (!c && j < 0) sol.push(b.sol); });
   D = null; $('dlg').style.display = $('ch').style.display = 'none'; document.body.classList.remove('talk', 'cenaAlta', 'ato'); $('cena').classList.remove('on'); document.body.classList.remove('ilustra'); FA.swing = 0; FA.guard = false; ESPOROS.length = 0; voltaMemorias(); LUZ = flags.luz ? 1 : 0; encAcc = -40;
   CLOCK = Number.isFinite(s.clock) ? s.clock : 480; for (const k of ['lira', 'bram']) if (NPC[k]) NPC[k].hidden = !!flags.trio; FOL.length = TRAIL.length = 0; ZONE = null;
@@ -5469,7 +5601,9 @@ const TUTORIAIS = {
   poder: ['Poder novo', ['Subindo de nível o grupo aprende golpes novos. Veja a lista em Atacar.']],
   espada: ['Espada em mãos', ['No mapa, #toque em A#aperte Espaço# longe de pessoas e objetos para golpear. Repita para fazer o combo.', 'A espada corta o capim alto.']],
   mochila: ['Mochila', ['Aqui ficam itens, equipamentos, missões e materiais.', 'O botão Set sugerido veste o melhor conjunto no grupo.']],
-  oficina: ['Oficina do Elias', ['Troque materiais e moedas por equipamentos melhores. Os materiais vêm das batalhas.']],
+  oficina: ['Oficina do Elias', ['Troque materiais e moedas por equipamentos melhores. Os materiais vêm das batalhas.', 'Elias também faz comidas, bombas, iscas e elixires. Cada lugar novo libera receitas.']],
+  efeitos: ['Efeitos na batalha', ['Os sinais ao lado do nome mostram efeitos bons e ruins, como Regeneração, Força, Veneno e Lentidão. Eles duram algumas vezes.', 'Quem está se defendendo não pega efeito ruim. A Erva Medicinal tira todos.']],
+  caca: ['Experiência', ['Cada criatura vale uma experiência diferente. Lugares difíceis, inimigos raros e bandos maiores ensinam mais.', 'Acertar o ponto fraco, variar os golpes, não deixar ninguém cair e vencer em sequência aumentam o ganho. Voltar à vila zera a sequência.', 'Uma Isca de Criaturas, feita pelo Elias, chama um bando na hora.']],
   licoes: ['Pontos fracos', ['Cada criatura tem um elemento que a fere muito mais. O número mostra Fraco! quando você acerta.', 'Novos golpes são lições: abra o inventário, aba Golpes. Elas pedem materiais das batalhas e, às vezes, um segredo do mapa.']],
   golpes: ['Golpes', ['Cada herói leva o golpe grátis e mais 3 para a luta.', 'Troque os 3 conforme o lugar. Com o golpe errado, a viagem fica bem mais difícil.']],
   mapa: ['Mapa', ['Só aparece o que você já descobriu. O mapa de cada rota vem do chefe dela.']],
@@ -5488,12 +5622,13 @@ function vigiaTutorial() {
   const aberto = id => $(id).classList.contains('on');
   if (BT) {
     if (BT.state !== 'menu' || BT.auto) return;
-    const t = BT.chefe ? 'chefe' : BT.units.some(u => u.m && u.m.brilho) ? 'brilhante' : BT.menu === 'hab' && menuItems().some(i => i.h === DUPLA) ? 'dupla' : PARTY.some(m => m.nv >= 3) ? 'poder' : '';
+    const t = BT.units.some(u => u.est && Object.keys(u.est).length) && !flags.tut_efeitos ? 'efeitos' : BT.chefe ? 'chefe' : BT.units.some(u => u.m && u.m.brilho) ? 'brilhante' : BT.menu === 'hab' && menuItems().some(i => i.h === DUPLA) ? 'dupla' : PARTY.some(m => m.nv >= 3) ? 'poder' : '';
     mostraTutorial(!flags.tut_luta ? 'luta' : t || 'luta');
   } else if (aberto('equip')) mostraTutorial(invAba === 'golpes' && flags.tut_mochila ? 'golpes' : 'mochila');
   else if (aberto('loja')) mostraTutorial('oficina');
   else if (aberto('mapa')) mostraTutorial('mapa');
   else if (mode === 'play' && !paused && flags.treino && !flags.tut_licoes) mostraTutorial('licoes');
+  else if (mode === 'play' && !paused && flags.wins >= 3 && !flags.tut_caca) mostraTutorial('caca');
   else if (mode === 'play' && !paused && flags.mem && !flags.tut_memoria) mostraTutorial('memoria');
   else if (mode === 'play' && !paused && EQ.kael.arma) mostraTutorial('espada');
 }
@@ -5507,7 +5642,7 @@ function vazaHud() {
   for (const id of HUD_VAZA) { const el = $(id); if (!el) continue; const q = el.getBoundingClientRect();
     el.classList.toggle('sob', q.width > 0 && caixas.some(c => c[0] < q.right && c[2] > q.left && c[1] < q.bottom && c[3] > q.top)); }
 }
-function vigiaTela(dt) { if ((tutT += dt) < .2) return; tutT = 0; if (mode === 'title' || mode === 'end') return; vigiaTutorial(); vazaHud(); }
+function vigiaTela(dt) { if ((tutT += dt) < .2) return; tutT = 0; if (mode === 'title' || mode === 'end') return; if (flags.ritmo && !BT && !AREAS[P.room] && (P.room !== 'vila' || P.x < VILLW)) flags.ritmo = 0; /* a sequência de vitórias acaba ao voltar para a vila */ vigiaTutorial(); vazaHud(); }
 // ---------- Quadros por segundo, bem pequeno, para acompanhar no aparelho ----------
 let fpsN = 0, fpsT = 0;
 function contaFps(ts) { fpsN++; if (ts - fpsT < 500) return; if (ts - fpsT < 2000) $('fps').textContent = Math.round(fpsN * 1000 / (ts - fpsT)) + ' FPS'; fpsN = 0; fpsT = ts; }
