@@ -344,6 +344,26 @@ function plant3(x, a, b, r) {
 // ---------- Cenário desenhado (ferramentas/gemini.py): sprites_arte/cen_*.png ----------
 const CEN = {};
 const CEN_NOMES = 'd_ban_flores d_ban_mascaras d_ban_tortas d_ban_canecas d_mesa_taverna d_caneca d_vaso d_porta d_tapete_entrada marmota lebre raposab cabritinho corujinha gelinho ventinho duende_p salamandra borboleta edelvais azulina liquen alpina veio m_paredao m_pico m_rocha m_caverna m_arco m_pinheiro m_seca m_arbusto m_neve m_pedras m_cristal m_cristais m_runa m_marco m_aguia m_ponte m_escada m_cabana m_fogueira m_bandeiras ofi_banca bigorna bau_musgo bau_musgo_aberto fogueira esquilo filhote sapo corca texugo cogu_esp lume_esp duende tartaruga mariposa prata roxa dourado curativa bolota f_gigante f_escura f_retorcida f_oca f_pinheiro f_caido f_toco f_samambaia f_espinho f_cogumelos f_runa f_arco f_coluna f_altar f_cervo f_raizes f_lanterna f_cipos d_capim d_capim_alto d_flor_b d_flor_a d_vitoria d_pedras d_pedra_chata d_ponte d_carroca_q d_placa2 d_tabuleta d_bandeira d_passaro_voa d_borboleta d_cebolas d_balde d_saco d_arandela d_ervas d_vassoura d_sebe_h d_sebe_v d_cerca_v int_cadeira oficina passaro lenha horta carvalho carvalho_ouro pinheiro macieira arbusto arbusto_flor runa poco fonte lampiao barril espantalho bau bau_aberto tronco banco banca_vermelha banca_rosa banca_azul banca_roxa banca_verde cerca1 cerca2 mourao casa_ferreiro casa_loja casa_cabana casa_taverna casa_rosada casa_pedra casa_flores int_cama int_estante int_comoda int_janela int_mesa int_balanco int_tapete int_lareira int_prateleira int_mapa int_cesto int_forja int_bigorna int_ferramentas int_escada int_planta coelho ourico broto pato cogumelo junco erva amora lume abobora caixote feno carroca placa portao barricada mesa'.split(' ');
+// ---------- Movimento dos bichos (quadros feitos por ferramentas/bichos.py) ----------
+// jeito: pulo, anda ou voa; r: início do nome dos quadros (f_ e m_ só chegam com a região); n: quadros por ciclo
+// c: quanto o bicho avança em um ciclo, para a pata não patinar; alto: altura do pulo; b: ciclos por segundo da asa; baixo: folga sob o corpo
+// par: quadro de quando está parado (texto = outro desenho); ordem: sequência dos quadros, quando não é a da folha
+const BICHO = {
+  coelho: { jeito: 'pulo', r: 'b_', n: 4, c: 24, alto: 6, par: 0 }, lebre: { jeito: 'pulo', r: 'm_b_', n: 4, c: 27, alto: 7, par: 0 },
+  esquilo: { jeito: 'pulo', r: 'f_b_', n: 4, c: 22, alto: 5, par: 'esquilo' }, sapo: { jeito: 'pulo', r: 'f_b_', n: 4, c: 24, alto: 8, par: 0 },
+  ourico: { jeito: 'anda', r: 'b_', n: 8, c: 7, par: 5 }, filhote: { jeito: 'anda', r: 'f_b_', n: 8, c: 15, par: 7 }, raposab: { jeito: 'anda', r: 'm_b_', n: 8, c: 17, par: 7 },
+  corca: { jeito: 'anda', r: 'f_b_', n: 8, c: 20, par: 7 }, cabritinho: { jeito: 'anda', r: 'm_b_', n: 8, c: 18, par: 7 }, texugo: { jeito: 'anda', r: 'f_b_', n: 8, c: 12, par: 2 },
+  marmota: { jeito: 'anda', r: 'm_b_', n: 8, c: 8, par: 'marmota' }, tartaruga: { jeito: 'anda', r: 'f_b_', n: 8, c: 8, par: 2, lento: .45 }, salamandra: { jeito: 'anda', r: 'm_b_', n: 8, c: 9, par: 5 },
+  broto: { jeito: 'anda', r: 'b_', n: 8, c: 13, par: 0 }, cogu_esp: { jeito: 'anda', r: 'f_b_', n: 8, c: 12, par: 0 }, duende: { jeito: 'anda', r: 'f_b_', n: 8, c: 14, par: 0 },
+  gelinho: { jeito: 'anda', r: 'm_b_', n: 8, c: 13, par: 0 }, duende_p: { jeito: 'anda', r: 'm_b_', n: 8, c: 12, par: 0 },
+  corujinha: { jeito: 'voa', r: 'm_b_', n: 4, b: 2.6, baixo: 17.0, par: 'corujinha', pousa: 1 }, borboleta: { jeito: 'voa', r: 'm_b_', n: 4, b: 3, baixo: 12.0 }, mariposa: { jeito: 'voa', r: 'f_b_', n: 4, b: 2.7, baixo: 12.0 },
+  lume_esp: { jeito: 'voa', r: 'b_', n: 4, b: 4.5, baixo: 7.0 }, ventinho: { jeito: 'voa', r: 'm_b_', n: 4, b: 1.8, baixo: 10.0, ordem: [0, 2, 3, 2] },
+  passaro: { jeito: 'pulo', r: 'b_', n: 4 }, bica: { r: 'b_', n: 4 }, voa: { r: 'b_', n: 4, baixo: 8.0 }, laranja: { r: 'b_', n: 4, baixo: 5.0 }, pato: { r: 'b_', n: 4 }, // vila
+};
+for (const k in BICHO) for (let i = 0; i < BICHO[k].n; i++) CEN_NOMES.push(BICHO[k].r + k + i);
+const quadroDe = (k, i) => { const n = BICHO[k].r + k + i; return CEN[n] ? n : null; };
+// um salto: junta as patas parado (0), empurra (1), voa (2) e pousa (3); só avança enquanto está no ar
+const SALTO = u => u < .25 ? 0 : u < .4 ? 1 : u < .74 ? 2 : 3, avancoSalto = u => u > .25 && u < .8 ? 1 / .55 : 0, alturaSalto = u => u > .28 && u < .8 ? Math.sin((u - .28) / .52 * Math.PI) : 0;
 const movel = (n, cx, gy, y = gy) => ({ y, d: () => {}, a: x => cen(x, 'int_' + n, cx, gy) }); // móvel desenhado ao vivo, sem perder nitidez
 // Objetos que pisam no chão: a peça ganha sombra de contato seguindo o próprio contorno, a base escurece com a cor do piso
 // e o chão avança por cima dela (capim, terra, palha). Tudo é pintado uma vez e vira um desenho só.
@@ -2062,7 +2082,7 @@ function updLife(dt) {
   for (const b of BIRDS) {
     if (b.st === 'g') {
       b.tm -= dt; if (b.tm < 0) { b.tm = .8 + Math.random() * 2.2; b.tx = b.hx + (Math.random() - .5) * 18; b.ty = b.hy + (Math.random() - .5) * 10; }
-      const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy); if (d > 1) { b.x += dx / d * 12 * dt; b.y += dy / d * 12 * dt; b.dir = dx < 0 ? -1 : 1; b.walk = 1; } else b.walk = 0;
+      const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy), av = 13 * avancoSalto((t0 * 3 + b.ph) % 1); if (d > 1) { b.x += dx / d * Math.min(d, av * dt); b.y += dy / d * Math.min(d, av * dt); b.dir = dx < 0 ? -1 : 1; b.walk = 1; } else b.walk = 0;
       if (Math.hypot(P.x - b.x, (P.y - b.y) * 1.3) < 36) { b.st = 'f'; const a = Math.atan2(b.y - P.y, b.x - P.x); b.vx = Math.cos(a) * 75 + (Math.random() - .5) * 40; b.vy = Math.sin(a) * 30 - 25; b.vz = 50 + Math.random() * 25; b.dir = b.vx < 0 ? -1 : 1; flap(); }
     } else if (b.st === 'f') { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.z > 170) { b.st = 'w'; b.tm = 7 + Math.random() * 6; } }
     else if (b.st === 'w') { b.tm -= dt; if (b.tm < 0 && Math.hypot(P.x - b.hx, P.y - b.hy) > 70) { b.st = 'l'; b.z = 130; b.x = b.hx - 260; b.y = b.hy - 50; b.dir = 1; } }
@@ -2116,9 +2136,10 @@ function drawBirdShadow(x, b) {
 function drawBird(x, b) {
   if (b.st === 'w') return; const X = Math.round(b.x), Y = Math.round(b.y - b.z), d = b.dir;
   if (b.z < 1 && CEN.passaro) {
-    const bica = !b.walk && Math.sin(t0 * 5 + b.ph) > .55, pulo = b.walk && Math.sin(t0 * 20 + b.ph) > 0 ? 1 : 0;
+    const u = (t0 * 3 + b.ph) % 1, c = (t0 * .22 + b.ph) % 1, pulo = b.walk ? alturaSalto(u) * 2.6 : 0;
+    const q = b.walk ? quadroDe('passaro', SALTO(u)) : quadroDe('bica', c < .4 ? [1, 2, 2, 1, 2, 2, 1, 3][c * 20 | 0] : 0);
     x.fillStyle = 'rgba(10,6,2,.35)'; x.beginPath(); x.ellipse(X + 1, Y, 4, 1.4, 0, 0, 7); x.fill();
-    x.save(); x.translate(X, Y - pulo); x.scale(d, 1); if (bica) x.rotate(.35); cen(x, 'passaro', 0, 1); x.restore();
+    x.save(); x.translate(X, Y - pulo); x.scale(d, 1); cen(x, q || 'passaro', 0, 2); x.restore();
   } else if (b.z < 1) {
     const peck = !b.walk && Math.sin(t0 * 5 + b.ph) > .55, hop = b.walk && Math.sin(t0 * 20 + b.ph) > 0 ? 1 : 0;
     x.fillStyle = 'rgba(10,6,2,.35)'; x.beginPath(); x.ellipse(X + 1, Y, 4, 1.4, 0, 0, 7); x.fill();
@@ -2128,9 +2149,9 @@ function drawBird(x, b) {
     const hx = X + d * 3, hy = y - (peck ? 3 : 6);
     R(x, C.out, hx - 1, hy - 1, 3, 3); R(x, '#70788a', hx - 1, hy - 1, 2, 2); px(x, hx + d * 2, hy, '#e0a040'); px(x, hx + (d > 0 ? 1 : -1), hy - 1, '#1a1a1a');
     px(x, X + d * 2, y - 4, '#5aa090'); px(x, X + d * 2, y - 3, '#9a6ab0'); px(x, X - 1, y - 1, '#d05040'); px(x, X + 1, y - 1, '#d05040');
-  } else if (CEN.d_passaro_voa) {
-    const bate = [1, .72, .5][((t0 * 13 + b.ph * 3) | 0) % 3];
-    x.save(); x.translate(X, Y); x.scale(d, bate); cen(x, 'd_passaro_voa', 0, 5); x.restore();
+  } else if (CEN.b_voa0) {
+    const u = (t0 * 4.2 + b.ph) % 1; // o corpo sobe quando a asa desce
+    x.save(); x.translate(X, b.y - b.z + Math.cos(u * 6.28) * .9); x.scale(d, 1); cen(x, quadroDe('voa', u * 4 | 0), 5, BICHO.voa.baixo); x.restore();
   } else {
     const fl = ((t0 * 13 + b.ph * 3) | 0) % 3, dark = b.st === 'x';
     const body = dark ? '#23262e' : '#4a4e5c', wing = dark ? '#3a3e4a' : '#7a8090';
@@ -2145,7 +2166,10 @@ function drawFly(x, f, shadowOnly) {
   if (DN.d > .55) return;
   const [X, Y, z] = flyPos(f);
   if (shadowOnly) { x.fillStyle = 'rgba(10,20,30,.22)'; x.fillRect(Math.round(X + z * .4) - 1, Math.round(Y), 3, 1); return; }
-  if (CEN.d_borboleta) { x.save(); x.translate(X, Y - z); x.scale(.3 + .7 * Math.abs(Math.sin(t0 * 14 + f.ph)), 1); cen(x, 'd_borboleta', 0, 3); x.restore(); return; }
+  if (CEN.b_laranja0) {
+    const u = (t0 * 3.4 + f.ph) % 1, vai = Math.cos(t0 * .6 + f.ph) * 15.6 + Math.cos(t0 * 1.9 + f.ph * 2) * 13.3; if (Math.abs(vai) > 2.5) f.dir = vai < 0 ? -1 : 1; // olha para onde voa
+    x.save(); x.translate(X, Y - z + Math.cos(u * 6.28)); x.scale(f.dir || 1, 1); cen(x, quadroDe('laranja', u * 4 | 0), 0, BICHO.laranja.baixo); x.restore(); return;
+  }
   const o = Math.sin(t0 * 22 + f.ph) > 0, xx = Math.round(X), yy = Math.round(Y - z);
   px(x, xx, yy, '#2a1a10'); px(x, xx, yy + 1, '#2a1a10');
   if (o) { R(x, f.c, xx - 2, yy - 1, 2, 2); R(x, f.c, xx + 1, yy - 1, 2, 2); px(x, xx - 2, yy - 1, '#1a1a1a'); }
@@ -2166,7 +2190,9 @@ function drawPond(x) {
     const X = cx + 10 + Math.cos(d.a) * d.rx, Y = cy + Math.sin(d.a) * d.ry, dir = -Math.sin(d.a) < 0 ? 1 : -1, s = d.baby ? .6 : 1;
     x.strokeStyle = 'rgba(230,250,255,.4)'; x.beginPath(); x.moveTo(X - dir * 3, Y + 1); x.lineTo(X - dir * 10, Y - 2); x.moveTo(X - dir * 3, Y + 2); x.lineTo(X - dir * 10, Y + 5); x.stroke();
     const bob = Math.sin(t0 * 2 + d.ph) > 0 ? 0 : 1, Xr = Math.round(X), Yr = Math.round(Y) + bob;
-    x.save(); x.translate(Xr, 0); x.scale(dir, 1); cen(x, 'pato', 0, Yr + 4 * s, CEN.pato && CEN.pato.width * s, CEN.pato && CEN.pato.height * s); x.restore();
+    x.save(); x.translate(Xr, 0); x.scale(dir, 1);
+    const c = (t0 * .09 + d.ph * .31) % 1, n = quadroDe('pato', c > .88 ? 3 : [0, 1, 0, 2][(t0 * 1.7 + d.ph) % 4 | 0]) || 'pato', im = CEN[n]; // estica e recolhe o pescoço ao remar; às vezes leva o bico à água
+    if (im) cen(x, n, 0, Yr + 3 * s, im.width * s, im.height * s); x.restore();
   }
   x.restore();
 }
@@ -3035,7 +3061,7 @@ const RUST = [];
 // ---------- Bichos e seres do capim: aparecem nas rotas e fogem de quem chega perto ----------
 const FAUNA = [], TIPOS_FAUNA = ['coelho', 'coelho', 'ourico', 'broto', 'lumim'];
 const TIPOS_MONTE = 'marmota lebre raposab cabritinho corujinha gelinho ventinho duende_p salamandra borboleta'.split(' ');
-const TIPOS_MATA = 'esquilo esquilo filhote sapo corca texugo cogu_esp lume_esp duende tartaruga mariposa'.split(' '), VOAM = { lume_esp: 1, mariposa: 1, ventinho: 1, borboleta: 1 };
+const TIPOS_MATA = 'esquilo esquilo filhote sapo corca texugo cogu_esp lume_esp duende tartaruga mariposa'.split(' ');
 let faunaT = 0;
 function updFauna(dt) {
   faunaT -= dt;
@@ -3044,25 +3070,38 @@ function updFauna(dt) {
     faunaT = .7 + Math.random() * 1.6;
     for (let n = 0; n < 12; n++) { const x = cam.x + Math.random() * W, y = cam.y + Math.random() * H;
       if ((mata ? naTrilha(x, y, -12) : x > VILLW + 40 && x < RIVER[0] - 40 && y > 90 && y < 730 && Math.abs(y - 478) > 30) && Math.hypot(x - P.x, y - P.y) > 95 && (inTall(x, y) || n > 6)) {
-        const tipos = mata ? AREAS[P.room].tipos : TIPOS_FAUNA; FAUNA.push({ k: tipos[Math.random() * tipos.length | 0], x, y, vx: 0, vy: 0, t: 0, fase: Math.random() * 7, foge: 0, dir: Math.random() < .5 ? -1 : 1, vida: 9 + Math.random() * 10 }); break; } }
+        const tipos = mata ? AREAS[P.room].tipos : TIPOS_FAUNA; FAUNA.push({ k: tipos[Math.random() * tipos.length | 0], x, y, vx: 0, vy: 0, t: 0, fase: Math.random() * 7, sorte: Math.random() * 7, foge: 0, dir: Math.random() < .5 ? -1 : 1, vida: 9 + Math.random() * 10 }); break; } }
   }
+  const ritmo = (f, v) => { // gira o ciclo conforme a velocidade e devolve quanto o bicho avança agora
+    const B = BICHO[f.k]; if (!B || B.jeito === 'voa') return 1;
+    f.fase += dt * Math.min(v / (B.c * (f.foge && B.jeito === 'pulo' ? 1.5 : 1)), 3.4); return B.jeito === 'pulo' ? avancoSalto(f.fase % 1) : 1;
+  };
   for (let i = FAUNA.length - 1; i >= 0; i--) {
     const f = FAUNA[i]; f.t += dt;
     if (!f.foge) {
       const perto = Math.hypot(f.x - P.x, f.y - P.y) < 62;
-      if (perto || f.t > f.vida) { const a = perto ? Math.atan2(f.y - P.y, f.x - P.x) + (Math.random() - .5) * .9 : Math.random() * 7, v = perto ? 105 : 45; f.foge = .001; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v * .7; f.dir = f.vx < 0 ? -1 : 1; if (perto) f.susto = .45; }
-      else if (Math.sin(f.t * 1.1 + f.fase) > .55) { f.x += f.dir * 14 * dt; if (Math.random() < dt * .6) f.dir *= -1; f.anda = 1; } else f.anda = 0;
-    } else { f.foge += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.anda = 1; if (f.foge > 1.3) FAUNA.splice(i, 1); }
+      if (perto || f.t > f.vida) { const a = perto ? Math.atan2(f.y - P.y, f.x - P.x) + (Math.random() - .5) * .9 : Math.random() * 7, v = perto ? 105 : 45; f.foge = .001; f.fase = .2; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v * .7; f.dir = f.vx < 0 ? -1 : 1; if (perto) f.susto = .45; }
+      else if (!BICHO[f.k]?.pousa && Math.sin(f.t * 1.1 + f.sorte) > .4 || f.anda && BICHO[f.k]?.jeito === 'pulo' && f.fase % 1 > .2) { // quem está no meio do salto termina de pousar
+        const v = 14 * (BICHO[f.k]?.lento || 1); if (!f.anda) f.fase = BICHO[f.k]?.jeito === 'pulo' ? .1 : 0; f.anda = 1; f.x += f.dir * v * ritmo(f, v) * dt; if (Math.random() < dt * .4 && f.fase % 1 < .2) f.dir *= -1;
+      } else f.anda = 0;
+    } else { const q = ritmo(f, Math.hypot(f.vx, f.vy)) * (BICHO[f.k]?.lento || 1); f.foge += dt; f.x += f.vx * q * dt; f.y += f.vy * q * dt; f.anda = 1; if (f.foge > 1.3) FAUNA.splice(i, 1); }
     if (f.susto > 0) f.susto -= dt;
   }
 }
 function desenhaBicho(x, f) {
-  const al = Math.min(1, f.t * 2.5) * (f.foge ? Math.max(0, 1 - Math.max(0, f.foge - .7) / .6) : 1), d = f.dir, X = Math.round(f.x), passo = f.anda ? Math.abs(Math.sin(f.t * (f.foge ? 15 : 8))) : 0;
-  x.save(); x.globalAlpha = al; soft(x, X, f.y + 1, 7, 2.4, .5);
-  const Y = Math.round(f.y - passo * (f.k === 'coelho' ? 7 : 3));
-  if (f.k !== 'lumim') { const voa = VOAM[f.k], h = voa ? Y - 12 + Math.sin(f.t * 3 + f.fase) * 3 : Y; if (voa) glow(x, X, h - 7, 15, '150,245,255', .4); x.save(); x.translate(X, 0); x.scale((d < 0 ? -1 : 1) * (f.k === 'mariposa' || f.k === 'borboleta' ? .65 + .35 * Math.abs(Math.sin(f.t * 11)) : 1), 1); cen(x, f.k, 0, h + 1); x.restore(); }
-  else { const h = Y - 11 + Math.sin(f.t * 3 + f.fase) * 3; glow(x, X, h, 13, '150,245,255', .5); ell(x, X, h, 3.6, 3.6, '#c8fbff'); ell(x, X - 1, h - 1, 1.6, 1.6, '#fff'); for (const s of [-1, 1]) ell(x, X + s * 5, h - 1 + Math.sin(f.t * 18) * 2, 3, 1.6, 'rgba(210,250,255,.75)'); px(x, X - 1 + d, h, '#1a4a5a'); px(x, X + 1 + d, h, '#1a4a5a'); }
-  if (f.susto > 0) { R(x, C.out, X - 2, Y - 27, 4, 9); R(x, '#ffe070', X - 1, Y - 26, 2, 4); R(x, '#ffe070', X - 1, Y - 21, 2, 2); }
+  const al = Math.min(1, f.t * 2.5) * (f.foge ? Math.max(0, 1 - Math.max(0, f.foge - .7) / .6) : 1), d = f.dir < 0 ? -1 : 1, X = Math.round(f.x), k = f.k === 'lumim' ? 'lume_esp' : f.k, B = BICHO[k], u = f.fase % 1;
+  const parado = !f.anda && B.par !== undefined, voa = B.jeito === 'voa' && !parado; let Y = f.y, n, baixo = 2;
+  x.save(); x.globalAlpha = al; soft(x, X, f.y + 1, voa ? 6 : 7, 2.4, voa ? .35 : .5);
+  if (parado) { n = typeof B.par === 'string' ? B.par : quadroDe(k, B.par); if (typeof B.par === 'string') baixo = 1; }
+  else if (voa) {
+    const b = (f.t * B.b * (f.foge ? 1.5 : 1) + f.sorte) % 1, i = b * B.n | 0; n = quadroDe(k, B.ordem ? B.ordem[i] : i); baixo = B.baixo;
+    Y -= (B.pousa ? 10 + f.foge * 34 : 18 + Math.sin(f.t * 2.1 + f.sorte) * 3 + f.foge * 14) - Math.cos(b * 6.28) * 1.2; // o corpo sobe quando a asa desce
+    if (k === 'lume_esp' || k === 'mariposa' || k === 'borboleta') glow(x, X, Y, f.k === 'lumim' ? 13 : 15, '150,245,255', .4);
+  } else if (B.jeito === 'pulo') { n = quadroDe(k, SALTO(u)); Y -= alturaSalto(u) * B.alto * (f.foge ? 1.2 : 1); }
+  else n = quadroDe(k, u * B.n | 0);
+  const im = CEN[n] || CEN[n = k], z = f.k === 'lumim' ? .72 : 1; // o vaga-lume dos campos é um espírito de luz menor
+  if (im) { x.save(); x.translate(X, 0); x.scale(d, 1); cen(x, n, 0, Y + baixo * z, im.width * z, im.height * z); x.restore(); }
+  if (f.susto > 0) { const h = Math.round(Y) - 27; R(x, C.out, X - 2, h, 4, 9); R(x, '#ffe070', X - 1, h + 1, 2, 4); R(x, '#ffe070', X - 1, h + 6, 2, 2); }
   x.restore();
 }
 function updTall(dt) { // o capim se abre para quem passa

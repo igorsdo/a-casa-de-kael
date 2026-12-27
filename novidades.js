@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27b',
+    pt: ['Bichos que se movem de verdade', 'Os animais dos campos, da floresta e da montanha agora andam, trotam e saltam com as patas, e param para descansar.', 'Pássaros, coruja, borboletas e mariposas batem as asas. Os passarinhos da praça pulam e bicam o chão, e os patos remam no lago.', 'Quem se assusta com você foge no ritmo do próprio corpo: a lebre dispara aos saltos, a tartaruga vai devagar.'],
+    en: ['Animals that really move', 'Animals in the fields, forest and mountain now walk, trot and hop on their own legs, and stop to rest.', 'Birds, owls, butterflies and moths flap their wings. The little birds in the square hop and peck the ground, and the ducks paddle on the pond.', 'Startled animals flee at their own pace: the hare bounds away, the tortoise takes its time.'],
+    es: ['Animales que se mueven de verdad', 'Los animales de los campos, el bosque y la montaña ahora caminan, trotan y saltan con sus patas, y se detienen a descansar.', 'Los pájaros, el búho, las mariposas y las polillas baten las alas. Los pajaritos de la plaza saltan y picotean el suelo, y los patos nadan en el lago.', 'Los que se asustan huyen a su propio ritmo: la liebre sale a saltos y la tortuga va despacio.'] },
   { d: '2026-12-27a',
     pt: ['Armas do Bram', 'A Clava de Carvalho ganhou o desenho novo também quando o Bram anda com ela nas costas.', 'Na batalha, o Bram mostra o machado do nível atual em todos os golpes e poses.'],
     en: ["Bram's weapons", 'The Oak Club now has its new look when Bram walks with it on his back too.', 'In battle, Bram shows the axe of his current level in every attack and pose.'],
