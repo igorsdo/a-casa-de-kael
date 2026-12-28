@@ -923,6 +923,8 @@ const SECUNDARIAS = [
   { id: 'ilseflor', ativa: () => flags.ilse, t: () => `Leve 2 flores-de-neve à Ilse, na montanha (${Math.min(2, MAT.edelvais || 0)}/2)`, fim: 'Levar 2 flores-de-neve à Ilse', xp: 300, ok: () => flags.ilseFlor },
 ];
 const principal = () => MISSOES.find(m => !m.ok());
+// ainda dá para fazer (o pão do Bram se perde quando o trio sai sem ele); no Diário aparece como "..."
+const porFazer = m => !flags.feitas?.includes(m.id) && !(m.id === 'pao' && flags.trio && !flags.pao);
 const textoM = m => typeof m.t === 'function' ? m.t() : m.t;
 function atualizaMissoes() {
   if (P.room === 'vila' && flags.guardiao && P.x > 2620) flags.travessia = 1;
@@ -4784,11 +4786,11 @@ function linhaDiario(k) {
   return `<li><img src="${icone(k)}" alt=""><div><b>${o.nome}</b><span>${extra}</span></div></li>`;
 }
 function renderDiario() {
-  anotaVistos(); const cat = DIARIO.find(c => c[0] === diario) || DIARIO[0], conta = c => c[0] === 'missoes' ? (flags.feitas || []).length : `${c[2]().filter(k => flags.visto[k]).length}/${c[2]().length}`;
+  anotaVistos(); const cat = DIARIO.find(c => c[0] === diario) || DIARIO[0], conta = c => c[0] === 'missoes' ? `${(flags.feitas || []).length}/${(flags.feitas || []).length + [...MISSOES, ...SECUNDARIAS].filter(porFazer).length}` : `${c[2]().filter(k => flags.visto[k]).length}/${c[2]().length}`;
   $('invGrade').innerHTML = DIARIO.map(c => `<button data-cat="${c[0]}" data-k="cat:${c[0]}" class="${c === cat ? 'on' : ''}"><span>${c[1]}</span><em>${conta(c)}</em></button>`).join('') + '<button data-cat="" data-k="cat:"><span>‹ Voltar à mochila</span></button>';
   if (cat[0] === 'missoes') {
     const abertas = SECUNDARIAS.filter(m => m.ativa() && !m.ok()), emAberto = abertas.length ? `<u>Em andamento</u><ul>${abertas.map(m => `<li><i>◆</i><div><b>${textoM(m)}</b><span>${m.xp ? `+${m.xp} EXP` : ''}</span></div></li>`).join('')}</ul>` : '';
-    const bloco = (nome, lista) => { const l = lista.filter(m => flags.feitas?.includes(m.id)); return l.length ? `<u>${nome}</u><ul>${l.map(m => `<li class="feita"><i>✓</i><div><b>${m.fim || textoM(m)}</b><span>Concluída</span></div></li>`).join('')}</ul>` : ''; };
+    const bloco = (nome, lista) => { const l = lista.filter(m => flags.feitas?.includes(m.id)), falta = lista.filter(m => porFazer(m) && !abertas.includes(m)).length; return l.length || falta ? `<u>${nome}</u><ul>${l.map(m => `<li class="feita"><i>✓</i><div><b>${m.fim || textoM(m)}</b><span>Concluída</span></div></li>`).join('')}${'<li class="falta"><i>◇</i><div><b>...</b></div></li>'.repeat(falta)}</ul>` : ''; };
     $('invDet').innerHTML = emAberto + bloco('Principais', MISSOES) + bloco('Secundárias', SECUNDARIAS) || '<u>Missões</u><p>Nenhuma missão concluída ainda.</p>'; return;
   }
   if (cat[0] === 'memorias') return $('invDet').innerHTML = htmlMemorias();

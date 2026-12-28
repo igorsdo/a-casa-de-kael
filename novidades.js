@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-28d',
+    pt: ['Missões no Diário', 'As missões que faltam aparecem como "...".'],
+    en: ['Quests in the Journal', 'Quests still to do show up as "...".'],
+    es: ['Misiones en el Diario', 'Las misiones pendientes aparecen como "...".'] },
   { d: '2026-12-28c',
     pt: ['Patos', 'Os patos do lago agora nadam para a frente.'],
     en: ['Ducks', 'The ducks on the pond now swim forwards.'],
