@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27k',
+    pt: ['Acabamento da casa e da vila', 'Textos de botões, balões e nível agora ficam no centro.', 'A saída da casa, a escada e a vassoura foram refeitas.', 'A padaria ganhou placa e a clareira agora pede uma volta maior.'],
+    en: ['House and village polish', 'Button, speech bubble and level labels are now centered.', 'The house exit, the stairs and the broom were redone.', 'The bakery has a sign and the glade now takes a longer way around.'],
+    es: ['Acabado de la casa y la aldea', 'Los textos de botones, globos y nivel ahora quedan centrados.', 'La salida de la casa, la escalera y la escoba se rehicieron.', 'La panadería tiene letrero y el claro ahora pide una vuelta más larga.'] },
   { d: '2026-12-27j',
     pt: ['Toque mais preciso', 'Abrir as Configurações pela pausa não muda mais uma opção sem querer.', 'O tutorial da espada agora indica o botão certo.', 'Botões do topo e o X das janelas ficaram maiores no toque.', 'O volume padrão da música agora é 70%.', 'Na batalha, a lista de golpes ficou menor e no centro, em duas linhas.', 'O aviso de versão nova não cobre mais os botões do alto.'],
     en: ['Better touch controls', 'Opening Settings from pause no longer changes an option by accident.', 'The sword tutorial now points to the right button.', 'The top buttons and the window close button are bigger on touch screens.', 'The default music volume is now 70%.', 'In battle, the move list is smaller and centered, in two rows.', 'The new version notice no longer covers the top buttons.'],

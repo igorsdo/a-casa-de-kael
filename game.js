@@ -590,7 +590,7 @@ function decoBaixo(x, r) {
   sconce(x, 200, 78);
   sconce(x, 250, 54);
   sillPot(x, 170, 66, '#f0d060'); sillPot(x, 306, 66, '#e05a6a');
-  cen(x, 'd_vassoura', 204, 254);
+  soft(x, 306, 101, 7, 2, .5); x.save(); x.translate(309, 102); x.rotate(-.17); cen(x, 'd_vassoura', 0, 0); x.restore(); // encostada na parede
   // fuligem perto da forja, aparas perto da bigorna, caminho gasto
   x.fillStyle = 'rgba(10,6,4,.25)'; x.beginPath(); x.ellipse(376, 146, 26, 8, 0, 0, 7); x.fill();
   floorBits(x, r, 300, 168, 60, 22, 40, ['rgba(230,200,140,.7)', 'rgba(180,140,80,.6)']);
@@ -635,11 +635,14 @@ function buildCima() {
   backWall(x, r, [], 'reboco');
   planks(x, 24, 95, 432, 158, r); pisoDesenhado(x);
   roomFrame(x, r);
-  // abertura da escada que desce (canto direito)
-  R(x, '#0e0805', 404, 100, 46, 54);
-  for (let i = 0; i < 6; i++) { const yy = 102 + i * 8; beam(x, 406, yy, 44, 6, r); R(x, `rgba(10,5,2,${.08 * i})`, 406, yy, 44, 6); }
-  const gd = x.createLinearGradient(0, 100, 0, 154); gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,.7)'); x.fillStyle = gd; x.fillRect(404, 100, 46, 54);
-  beam(x, 398, 96, 8, 60, r, true); beam(x, 398, 94, 58, 6, r); plate(x, 399, 95, 6, 6);
+  // escada que desce (canto direito): o primeiro degrau sai rente ao piso, à frente, e cada um fica mais fundo, estreito e escuro
+  R(x, C.out, 403, 99, 48, 57); R(x, '#120a05', 404, 100, 46, 55);
+  for (let i = 6; i >= 0; i--) { const yy = 146 - i * 7, m = i * 1.1, w = 46 - 2 * m, k = i / 7;
+    R(x, '#b07c46', 404 + m, yy, w, 4); R(x, '#d8a468', 404 + m, yy + 3, w, 1); R(x, '#5a3618', 404 + m, yy + 4, w, 4);
+    R(x, `rgba(8,4,2,${k * .95})`, 404 + m, yy, w, 8); }
+  for (const lado of [0, 1]) { const X = lado ? 450 : 404, d = lado ? -1 : 1; x.fillStyle = '#2a1a0e'; x.beginPath(); x.moveTo(X, 155); x.lineTo(X + d * 7, 103); x.lineTo(X + d * 7, 100); x.lineTo(X, 100); x.fill(); }
+  beam(x, 398, 94, 6, 62, r, true); beam(x, 398, 94, 58, 6, r); for (const yy of [94, 124, 152]) plate(x, 398, yy, 6, 6);
+  R(x, '#c89058', 403, 155, 48, 2); // quina do piso
   decoCima(x, r); emAlta(c, RW, RH, 3);
   rooms.cima = {
     nome: 'Andar de cima', bg: c, r,
@@ -676,8 +679,13 @@ function buildBaixo() {
   planks(x, 24, 95, 432, 158, r); pisoDesenhado(x);
   roomFrame(x, r);
   cen(x, 'd_tapete_entrada', 240, 249, 56, 28);
-  // porta de entrada (na parede da frente): a parede é baixa, então aparece a parte de cima da porta
-  { const im = CEN.d_porta; if (im) { const h = 38 * im.height / im.width; R(x, C.out, 220, 243, 40, 21); x.save(); x.beginPath(); x.rect(221, 244, 38, 19); x.clip(); cen(x, 'd_porta', 240, 244 + h, 38, h); x.restore(); } }
+  // saída para a rua (parede da frente): vão aberto, batentes, soleira de pedra e a claridade de fora entrando
+  R(x, C.out, 214, 243, 52, 21);
+  R(x, '#7a9a48', 218, 244, 44, 20); textura(x, 'grama', 60, 218, 244, 44, 20); // lá fora: grama ao sol e o caminho de pedra
+  textura(x, 'calcada', 48, 228, 249, 24, 15); R(x, 'rgba(255,236,170,.18)', 218, 244, 44, 20);
+  R(x, '#948c7c', 218, 244, 44, 5); R(x, '#d8d0bc', 218, 244, 44, 2); R(x, 'rgba(20,10,4,.45)', 218, 249, 44, 2); // soleira
+  for (const bx of [214, 262]) { R(x, '#4a2c16', bx, 240, 5, 24); R(x, '#8a5c30', bx + 1, 240, 2, 24); R(x, C.out, bx, 239, 5, 1); }
+  { const gl = x.createLinearGradient(0, 250, 0, 218); gl.addColorStop(0, 'rgba(255,232,170,.3)'); gl.addColorStop(1, 'rgba(255,232,170,0)'); x.fillStyle = gl; x.beginPath(); x.moveTo(218, 244); x.lineTo(262, 244); x.lineTo(276, 218); x.lineTo(204, 218); x.fill(); }
   decoBaixo(x, r);
   emAlta(c, RW, RH, 3);
   rooms.baixo = {
@@ -2208,7 +2216,7 @@ function bubble(x, n) {
   x.fillStyle = C.out; x.fillRect(bx - 1, by, w + 2, h); x.fillRect(bx, by - 1, w, h + 2);
   x.fillStyle = n.bub.call ? '#fff4d8' : '#f2ead8'; x.fillRect(bx, by, w, h);
   x.fillStyle = C.out; x.beginPath(); x.moveTo(n.x - 3, by + h); x.lineTo(n.x + 3, by + h); x.lineTo(n.x, by + h + 4); x.fill(); x.fillStyle = n.bub.call ? '#fff4d8' : '#f2ead8'; x.fillRect(Math.round(n.x) - 2, by + h - 1, 4, 2); x.fillRect(Math.round(n.x) - 1, by + h + 1, 2, 1);
-  x.fillStyle = '#2a1a10'; x.textBaseline = 'middle'; x.fillText(n.bub.t, bx + 4, by + h / 2 + .5); x.globalAlpha = 1;
+  x.fillStyle = '#2a1a10'; x.textBaseline = 'alphabetic'; x.fillText(n.bub.t, bx + 4, by + (h + x.measureText('H').actualBoundingBoxAscent) / 2); x.globalAlpha = 1; // centrado pela maiúscula, igual em qualquer fonte instalada
 }
 function drawBunting(x, p0, p1, cols) {
   const sag = 16 + Math.max(0, wind(p0[0], p0[1], t0)) * 3, n = Math.round((p1[0] - p0[0]) / 9);
@@ -2353,14 +2361,17 @@ function fallenLog(x, a, gy, r) { // carvalho caído no Caminho da Serra: raíze
   galho(a + 150, gy - 14, a + 188, gy - 2, 5); tufo(a + 188, gy - 5, 10, 9);
   for (const [dx, dy] of [[44, -1], [50, 2], [112, 0]]) { R(x, '#e8dcc0', a + dx, gy + dy - 4, 2, 5); ell(x, a + dx + 1, gy + dy - 4, 4, 2.6, C.out); ell(x, a + dx + 1, gy + dy - 4.4, 3.2, 1.9, '#c0502c'); }
 }
+function tabuaNome(x, cx, y0, nome, w) { // tábua pendurada com o nome no centro exato
+  R(x, C.out, cx - w / 2 - 1, y0 - 1, w + 2, 14); vg(x, cx - w / 2, y0, w, 12, ['#7a4a26', '#4a2a14']); R(x, 'rgba(255,220,170,.3)', cx - w / 2, y0, w, 1);
+  for (const sx of [3 - w / 2, w / 2 - 5]) { px(x, cx + sx, y0 + 2, '#c8a050'); px(x, cx + sx, y0 + 9, '#c8a050'); }
+  x.font = '600 9px "Pixelify Sans", monospace'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  const base = y0 + (12 + x.measureText('H').actualBoundingBoxAscent) / 2;
+  x.fillStyle = '#1a0c04'; x.fillText(nome, cx + .5, base + .8); x.fillStyle = DN.d > .3 ? '#ffd870' : '#f0c060'; x.fillText(nome, cx, base); x.textAlign = 'left';
+  if (DN.d > .3) glowW(x, cx, y0 + 6, 30, '255,200,110', .18 * DN.d);
+}
 function tavernBoard(x, o) { // letreiro da Eden Beer sobre a porta
   cen(x, 'd_tabuleta', o.a + o.door + (o.dw || 32) + 20, o.b + o.wh - 18);
-  const cx = o.a + o.door + 16, y0 = o.letreiroY || o.b + o.wh - 70;
-  R(x, C.out, cx - 34, y0 - 1, 68, 14); vg(x, cx - 33, y0, 66, 12, ['#7a4a26', '#4a2a14']); R(x, 'rgba(255,220,170,.3)', cx - 33, y0, 66, 1);
-  for (const sx of [-31, 29]) { px(x, cx + sx, y0 + 2, '#c8a050'); px(x, cx + sx, y0 + 9, '#c8a050'); }
-  x.font = '600 9px "Pixelify Sans", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = '#1a0c04'; x.fillText('EDEN BEER', cx + .5, y0 + 7.5); x.fillStyle = DN.d > .3 ? '#ffd870' : '#f0c060'; x.fillText('EDEN BEER', cx, y0 + 6.5); x.textAlign = 'left';
-  if (DN.d > .3) glowW(x, cx, y0 + 6, 30, '255,200,110', .18 * DN.d);
+  tabuaNome(x, o.a + o.door + 16, o.letreiroY || o.b + o.wh - 70, 'EDEN BEER', 68);
 }
 function pumpkin(x, cx, cy, s) { const im = CEN.abobora; if (!im) return; cen(x, 'abobora', cx, cy + 5.4 * s, im.width * s, im.height * s); }
 // ---------- Cercas e caminhos escondidos ----------
@@ -2462,7 +2473,7 @@ function buildVila() {
   const RUNS = []; const hRun = (x0, x1, y) => { RUNS.push({ x0: x0 - 8, x1: x1 + 8, y }); for (let xx = x0; xx <= x1; xx += 14) HEDGE.push([xx, y, 16]); HSOL.push([x0 - 8, y - 6, x1 - x0 + 16, 6]); };
   const vRun = (xx, y0, y1) => { RUNS.push({ v: 1, x: xx, y0, y1 }); for (let yy = y0; yy <= y1; yy += 7) HEDGE.push([xx, yy, 13]); HSOL.push([xx - 6, y0 - 12, 12, y1 - y0 + 12]); };
   HSOL.length = 0;
-  hRun(432, 752, 268); vRun(432, 150, 262); vRun(762, 250, 262); HSOL.push([758, 232, 14, 36]); // cerca viva que esconde a clareira
+  hRun(432, 752, 268); vRun(432, 150, 262); vRun(762, 62, 262); // cerca viva que esconde a clareira
   hRun(414, 806, 342); hRun(414, 578, 616); hRun(642, 806, 616); vRun(408, 356, 454); vRun(408, 508, 610); vRun(812, 356, 454); vRun(812, 508, 610);
 
   // sombras do sol (alto, à esquerda): mais escuras e azuladas
@@ -2482,7 +2493,7 @@ function buildVila() {
   const props = [];
   for (const o of HOUSES) {
     const gy = o.b + o.wh, oo = o;
-    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); noiteDaCasa(x2, oo); if (oo.tavern) tavernBoard(x2, oo); } });
+    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); noiteDaCasa(x2, oo); if (oo.tavern) tavernBoard(x2, oo); if (oo === HOUSES[1]) { const cx = oo.a + oo.door + oo.dw / 2, y0 = gy - 82; R(x2, C.out, cx - 30, y0 - 6, 2, 6); R(x2, C.out, cx + 28, y0 - 6, 2, 6); tabuaNome(x2, cx, y0, 'DONA ROSA', 70); } } });
   }
   props.push({ y: FY + 19, b: [FX - 50, FY - 76, 104, 106], d: () => {}, a: x2 => fonteArte(x2) });
   for (const t of STALLS) props.push({ y: t.b + 21, b: [t.a - 16, t.b - 70, t.w + 36, 96], d: () => {}, a: x2 => bancaArte(x2, t) });
