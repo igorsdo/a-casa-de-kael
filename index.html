@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Demo: a casa de Kael</title>
-<meta name="claude:search" content="Demo jogável de um RPG de turno em pixel art com visão 3/4 de cima. O jogador controla um garoto numa casa de dois andares, conversa com dois moradores e recebe os primeiros itens antes de sair para a aventura. Controles touch com direcional virtual e botão de ação, caixa de diálogo com retrato expressivo e painéis verde-petróleo com moldura de cobre.">
+<title>A Casa de Kael</title>
+<meta name="claude:search" content="Um RPG de turno em pixel art com visão 3/4 de cima. O jogador controla um garoto numa casa de dois andares, conversa com dois moradores e recebe os primeiros itens antes de sair para a aventura. Controles touch com direcional virtual e botão de ação, caixa de diálogo com retrato expressivo e painéis verde-petróleo com moldura de cobre.">
 <link href="fontes/fontes.css" rel="stylesheet">
 <style>
 :root{--pan:#1C3434;--pan2:#142626;--cu:#C07A3E;--cu2:#7a4a22;--parch:#EFE3C8;--gold:#F0C060;color-scheme:dark}
@@ -676,6 +676,10 @@ body.battle:not(.kb) #bParty{width:192px}
 #party .row s{justify-self:end;text-align:right;line-height:10px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
 /* tela inicial no celular: botões com altura boa para o dedo */
 @media (pointer:coarse){#card #tops button,#card .go{min-height:42px}}
+/* fecho da primeira parte */
+#fim1{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;background:linear-gradient(rgba(6,14,16,.72),rgba(6,14,16,.9)),url(titulo/fundo.jpg) center/cover;color:#f3e6c8;font:700 clamp(12px,3.4vh,18px)/1.4 Nunito,system-ui,sans-serif}
+#fim1 h2{margin:0;font:700 clamp(22px,8vh,44px)/1.1 Titulo,Georgia,serif;color:#ffd9a0}#fim1 p{margin:0;max-width:520px}
+#fim1 button{font:700 clamp(13px,3.4vh,18px)/1 Titulo,Georgia,serif;text-transform:uppercase;letter-spacing:.1em;min-height:44px;padding:0 26px;color:#fff3cc;background:rgba(192,122,62,.55);border:1px solid #f0c060;cursor:pointer}
 </style>
 </head>
 <body>

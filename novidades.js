@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27v',
+    pt: ['Fim da primeira parte', 'Depois do Senhor do Pico há uma cena de fechamento, e o mundo continua aberto.', 'Uma seta dourada mostra para onde ir na missão principal.'],
+    en: ['End of part one', 'A closing scene follows the Lord of the Peak, and the world stays open.', 'A golden arrow shows where to go for the main quest.'],
+    es: ['Fin de la primera parte', 'Tras el Señor del Pico hay una escena de cierre, y el mundo sigue abierto.', 'Una flecha dorada indica adónde ir en la misión principal.'] },
   { d: '2026-12-27u',
     pt: ['Atordoamento visível e acertos', 'Estrelinhas giram sobre quem está atordoado.', 'O Senhor do Pico ficou mais forte.', 'Escudo de Casca no tamanho certo de lado, placa dos Campos traduzida e botões maiores na tela inicial do celular.'],
     en: ['Visible stun and fixes', 'Little stars circle whoever is stunned.', 'The Lord of the Peak is stronger.', 'The Bark Shield has the right size from the side, the Fields sign is translated and the title buttons are bigger on phones.'],

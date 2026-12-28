@@ -1,4 +1,4 @@
-// Demo: a casa de Kael. Pixel art 480x270, desenhada por código, com sprites e retratos em arquivos.
+// A Casa de Kael. Pixel art 480x270, desenhada por código, com sprites e retratos em arquivos.
 // Para trocar retratos: substitua os PNGs em retratos/ (nome_expressao.png). Expressão sem arquivo cai no neutro.
 {
 let W = 480, H = 270; const RW = 480, RH = 270; // RW/RH: tamanho dos cômodos; W/H: tela (muda com o aparelho)
@@ -951,6 +951,10 @@ function desenhaGuia(x) {
   }
   if (a.final) { const Y = a.y - 46 + Math.sin(t0 * 2) * 2, b = .45 + .35 * Math.sin(t0 * 3); glow(x, a.x, Y, 8, '255,214,130', .3 * b); R(x, `rgba(255,236,180,${b})`, a.x - 2, Y, 5, 1); R(x, `rgba(255,236,180,${b})`, a.x, Y - 2, 1, 5); }
   x.restore();
+  // seta ao lado do Kael e losango sobre o destino, sempre à vista
+  const pulso = Math.sin(t0 * 5) * 2, forma = (X, Y, ang, pts) => { x.save(); x.translate(X, Y); x.rotate(ang); x.beginPath(); pts.forEach(([px, py], i) => x[i ? 'lineTo' : 'moveTo'](px, py)); x.closePath(); x.lineWidth = 2; x.lineJoin = 'round'; x.strokeStyle = '#2a1808'; x.stroke(); x.fillStyle = '#ffd35c'; x.fill(); x.restore(); };
+  if (d > 60) forma(P.x + ux * (27 + pulso), P.y - 14 + uy * (24 + pulso), Math.atan2(uy, ux), [[5, 0], [-3, -4.5], [-1, 0], [-3, 4.5]]);
+  if (a.final && d > 30) forma(a.x, a.y - 52 + pulso, 0, [[0, 6], [-4.5, 0], [0, -4], [4.5, 0]]);
 }
 function setSide(t) { $('qsd').textContent = t; $('qsdr').style.display = t ? '' : 'none'; }
 function setQuest(t) { const q = $('quest'); $('qtx').textContent = t; q.classList.remove('new'); void q.offsetWidth; q.classList.add('new'); abreMissoes(1, 6000); }
@@ -986,8 +990,8 @@ function changeRoom(ex) {
 let D = null; // {q: fila, cur, shown, done, choice, sel}
 function startDialog(lines) { D = { q: lines.slice(), cur: null }; mode = 'dlg'; document.body.classList.add('talk'); $('prompt').style.display = 'none'; nextLine(); }
 // Ilustração de cena atrás da caixa de fala.
-const CENAS_ARTE = { portao: '50% 35%', anciao: '50% 92%' }; // nome: enquadramento quando a tela é mais larga que o desenho
-const cena = id => ({ do: () => { const el = $('cena'); if (id && !CENAS_ARTE[id]) return; if (id) { el.style.backgroundImage = `url(titulo/cena_${id}.jpg)`; el.style.backgroundPosition = CENAS_ARTE[id]; } el.classList.toggle('on', !!id); document.body.classList.toggle('ilustra', !!id); } });
+const CENAS_ARTE = { portao: '50% 35%', anciao: '50% 92%', mapa: '50% 50%', sonho: '50% 30%' }; // nome: enquadramento quando a tela é mais larga que o desenho
+const cena = id => ({ do: () => { const el = $('cena'); if (id && !CENAS_ARTE[id]) return; if (id) { el.style.backgroundImage = `url(titulo/${id === 'mapa' || id === 'sonho' ? '' : 'cena_'}${id}.jpg)`; el.style.backgroundPosition = CENAS_ARTE[id]; } el.classList.toggle('on', !!id); document.body.classList.toggle('ilustra', !!id); } });
 function nextLine() {
   const L = D.q.shift();
   if (!L) { D = null; document.body.classList.remove('talk', 'cenaAlta'); if (mode === 'dlg') mode = BT ? 'battle' : 'play'; $('dlg').style.display = 'none'; $('ch').style.display = 'none'; return; }
@@ -4148,7 +4152,7 @@ function desenhaEfx(x, f) {
 }
 function efxNoChao(list) { if (BT && IMG.efeitos) for (const f of BT.fx) { const e = f.t >= 0 && qualEfx(f); if (e && EFX[e[0]].chao) list.push({ y: f.y - EFX[e[0]].chao, f: () => desenhaEfx(g, f) }); } }
 function drawBattleFX(x) {
-  for (const u of BT.units) { if (u.ko || !u.est?.tonto) continue; // estrelinhas girando sobre quem está atordoado
+  for (const u of BT?.units || []) { if (u.ko || !u.est?.tonto) continue; // estrelinhas girando sobre quem está atordoado
     const Y = u.y - (u.k === 'anciao' || u.k === 'senhor' ? 74 : u.k === 'guardiao' ? 60 : 44);
     for (let i = 0; i < 3; i++) { const a = t0 * 4 + i * 2.094, X = u.x + Math.cos(a) * 11, yy = Y + Math.sin(a) * 3.5, r = 3 + Math.sin(a) * .6;
       x.beginPath(); for (let j = 0; j < 10; j++) { const b = -1.571 + j * .628, d = j & 1 ? r * .45 : r; x[j ? 'lineTo' : 'moveTo'](X + Math.cos(b) * d, yy + Math.sin(b) * d); } x.closePath(); x.lineWidth = 1.5; x.strokeStyle = '#3a2408'; x.stroke(); x.fillStyle = '#ffe070'; x.fill(); } }
@@ -5297,7 +5301,11 @@ function talkIlse() {
 function fimSenhor() {
   flags.senhor = 1; arrumaRota('monte');
   startDialog([{ s: 'nar', t: 'O Senhor do Pico se deita devagar. O vento para, e flores brotam na neve das costas.' }, { s: 'bram', e: 'alegre', t: 'A gente ganhou de um urso. Um URSO. Ninguém vai acreditar.' }, { s: 'nar', t: 'Sob a pata dele há um rolo de couro: o mapa da Montanha do Pico. Enrolado nele, um cachecol vermelho, gasto e muito bem remendado.' }, { s: 'lira', e: 'triste', t: 'Alguém tricotou isto pra alguém. A Ilse devia ver.' }, { do: () => pegaMemoria('cachecol', 1) },
-    { do: () => { giveItem(); toast('Novo item: Mapa da Montanha'); } }, { s: 'nar', t: 'No alto do mapa, a espiral aponta para além das nuvens.' }, { s: 'kael', e: 'neutro', t: 'O vô subiu por aqui. Ainda tem caminho pela frente.' }, { do: () => setTimeout(autoSalva, 60) }]);
+    { do: () => { giveItem(); toast('Novo item: Mapa da Montanha'); } }, { s: 'nar', t: 'No alto do mapa, a espiral aponta para além das nuvens.' }, { s: 'kael', e: 'neutro', t: 'O vô subiu por aqui. Ainda tem caminho pela frente.' },
+    cena('mapa'), { s: 'nar', t: 'No fim da tarde, o mapa se abre no colo do Kael. Além do pico, a espiral marca três lugares: as colinas, o pântano e o mar.' },
+    { s: 'lira', e: 'triste', t: 'São três caminhos. E cada um vai pra um lado.' }, { s: 'bram', e: 'neutro', t: 'Então a gente decide junto. Depois do festival.' },
+    cena('sonho'), { s: 'nar', t: 'Naquela noite, o sonho volta. Desta vez, o homem de capa para e olha para trás.' }, { s: 'nar', t: '"Cresça primeiro, Kael. Eu espero."' }, cena(),
+    { do: () => setTimeout(fimParte1, 250) }]);
 }
 function fimAnciao() {
   flags.anciao = 1; arrumaRota('mata');
@@ -5680,15 +5688,12 @@ desenhaTitulo();
 $('bNav').addEventListener('pointerdown', e => e.stopPropagation()); // o link abre fora do jogo, sem começar a partida
 $('card').addEventListener('pointerdown', () => { if (mode === 'title' && !opcoesTitulo().length && !SV && !CF) pressA(); });
 for (let i = 0; i < 22; i++) { const m = document.createElement('i'), t = 9 + Math.random() * 12; m.style.cssText = `left:${Math.random() * 100}%;animation-duration:${t}s;animation-delay:${-Math.random() * t}s;scale:${.5 + Math.random()}`; $('card').querySelector('.motas').appendChild(m); }
-function endDemo() {
-  mode = 'end'; togglePause(false); $('fade').classList.remove('hide'); $('tc').style.display = 'none'; document.body.classList.remove('playing');
-  setTimeout(() => {
-    const c = $('card');
-    c.innerHTML = '<h1>Fim da demo</h1><p>Kael, Lira e Bram se reencontraram na praça de Aurélia. A runa do pingente e a névoa que anda contra o vento ficam para o próximo capítulo.</p><p style="color:#F0C060">' +
-      (flags.pao ? 'Você levou o pão de mel. O Bram vai ficar com inveja.' : 'Você esqueceu o pão de mel em cima da mesa.') + '</p><div class="go" id="again">' + tecla('Toque', 'Clique') + ' para jogar de novo</div>';
-    c.classList.add('fim'); c.classList.remove('hide');
-    c.onpointerdown = () => location.reload();
-  }, 500);
+function fimParte1() { // fecho da primeira parte: o jogo continua depois
+  autoSalva(); const c = document.createElement('div'); c.id = 'fim1';
+  c.innerHTML = '<h2>Fim da primeira parte</h2><p>A névoa recuou da montanha, por enquanto. As colinas, o pântano e o mar esperam no próximo capítulo.</p><p>O mundo continua aberto: termine missões, ache memórias e segredos.</p><button>Continuar explorando</button>';
+  document.body.appendChild(c); const antes = mode; mode = 'end';
+  const fecha = e => { if (e.type === 'keydown' && !['Space', 'Enter', 'KeyE', 'KeyZ'].includes(e.code)) return; e.preventDefault(); e.stopPropagation(); removeEventListener('keydown', fecha, true); c.remove(); mode = antes === 'end' ? 'play' : antes; };
+  setTimeout(() => { c.querySelector('button').onclick = fecha; addEventListener('keydown', fecha, true); }, 900); // um toque apressado não pula o fecho
 }
 // nunca abaixo de 2 pontos por pixel do jogo: menos que isso serrilha os sprites (Igor, 25/12)
 const NITIDEZ = [2.4, 2]; let nitido = 0; const RITMO = { n: 0, t: 0, antes: 0, fim: false };
