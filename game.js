@@ -835,7 +835,9 @@ function talkMaren() {
     { do: () => { flags.maren = 1; giveItem('pingente'); toast('Novo item: Pingente de Ferro'); } },
   ];
 }
+// arcos do trio: cada cena passa uma vez só
 function talkDoran() {
+  if (flags.anciao && !flags.arcoPai) { flags.arcoPai = 1; setTimeout(autoSalva, 60); return [{ s: 'doran', e: 'bravo', t: 'Você prometeu.' }, { s: 'kael', e: 'triste', t: 'Prometi.' }, { s: 'nar', t: 'Doran fica um bom tempo sem falar. Depois ajoelha e aperta a tira do escudo do filho.' }, { s: 'doran', e: 'triste', t: 'Sua mãe também prometia. E ia do mesmo jeito.' }, { s: 'doran', e: 'neutro', t: 'Não vou pedir outra promessa. Só me avisa antes de ir. Ficar esperando sem saber é o pior.' }, { s: 'kael', e: 'neutro', t: 'Aviso, pai.' }]; }
   if (flags.trio) return doranComTrio();
   if (!flags.maren) return [{ s: 'doran', e: 'neutro', t: 'Bom dia, filho. Sua avó te chamou lá em cima. Vai lá primeiro, que eu termino aqui.' }];
   if (flags.doran) return [{ s: 'doran', e: 'alegre', t: 'Lira e Bram estão te esperando na praça. E nada de entrar na floresta, ouviu?' }];
@@ -977,9 +979,9 @@ function solta() { if (!hit(P.x, P.y)) return; for (let d = 6; d < 90; d += 6) f
 // espera o jogo estar solto (sem luta, conversa, pausa ou troca de sala) para abrir uma cena
 function quandoLivre(ms, f) { setTimeout(() => mode === 'play' && !BT && !paused ? f() : quandoLivre(300, f), ms); }
 function changeRoom(ex) {
-  if (ex.to === 'monte' && !flags.monte) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Que frio! A trilha sobe até sumir nas nuvens.' }, { s: 'bram', e: 'neutro', t: 'Minha pele de lobo finalmente vai servir pra alguma coisa.' }, { s: 'kael', e: 'neutro', t: 'O mapa do vô aponta lá pro alto. Vamos.' }]));
+  if (ex.to === 'monte' && !flags.monte) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Que frio! A trilha sobe até sumir nas nuvens.' }, { s: 'bram', e: 'neutro', t: 'Minha pele de lobo finalmente vai servir pra alguma coisa.' }, { s: 'kael', e: 'neutro', t: 'O mapa do vô aponta lá pro alto. Vamos.' }, { s: 'kael', e: 'triste', t: 'Eu prometi pro meu pai que não ia na floresta. Agora tô subindo uma montanha.' }, { s: 'lira', e: 'neutro', t: 'Você quer voltar?' }, { s: 'kael', e: 'neutro', t: 'Quero. E quero saber do vô. Os dois ao mesmo tempo.' }, { s: 'bram', e: 'neutro', t: 'Então sobe agora e pede desculpa depois. Com pão de mel.' }]));
   if (ex.to === 'mata' && !noAto1()) return cenaPortao(ex);
-  if (ex.to === 'mata' && !flags.mata) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Escutem. Não tem um passarinho cantando.' }, { s: 'bram', e: 'surpreso', t: '...Alguém falou meu nome.' }, { s: 'kael', e: 'neutro', t: 'Bram.' }, { s: 'lira', e: 'neutro', t: 'Bram.' }, { s: 'bram', e: 'alegre', t: 'Certo. Foram vocês. Melhor assim.' }, { s: 'nar', t: 'Nenhum dos dois tinha falado antes.' }]));
+  if (ex.to === 'mata' && !flags.mata) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Escutem. Não tem um passarinho cantando.' }, { s: 'bram', e: 'surpreso', t: '...Alguém falou meu nome.' }, { s: 'kael', e: 'neutro', t: 'Bram.' }, { s: 'lira', e: 'neutro', t: 'Bram.' }, { s: 'bram', e: 'alegre', t: 'Certo. Foram vocês. Melhor assim.' }, { s: 'nar', t: 'Nenhum dos dois tinha falado antes.' }, { s: 'lira', e: 'triste', t: 'Bram... a voz. Ela falou do jeito que a sua mãe fala?' }, { s: 'bram', e: 'surpreso', t: 'Falou. Como você sabe?' }, { s: 'lira', e: 'triste', t: '...Chute. Vamos andando.' }]));
   mode = 'fade'; $('fade').classList.remove('hide');
   setTimeout(async () => { try { await esperaRegiao(ex.to); } catch (e) { return semRede(); } setRoom(ex.to, ex.at, ex.face); espalha(); setTimeout(() => { $('fade').classList.add('hide'); mode = 'play'; autoSalva();
     if (ex.to === 'vila' && !flags.vila) { flags.vila = 1; setTimeout(() => startDialog([{ s: 'kael', e: 'alegre', t: 'Uau... a praça tá toda enfeitada pro festival!' }, { s: 'kael', e: 'neutro', t: 'Lira e Bram devem estar perto da fonte.' }]), 450); }
@@ -3890,6 +3892,7 @@ function endBattle(won) {
   if (won === 'fuga') return;
   flags.wins = (flags.wins || 0) + 1; 
   if (chefe) return chefe === 'anciao' ? fimAnciao() : chefe === 'senhor' ? fimSenhor() : fimGuardiao();
+  if (flags.trio && !flags.arco1) { flags.arco1 = 1; quandoLivre(700, () => startDialog([{ s: 'nar', t: 'Depois da luta, Lira fica para trás, olhando o capim se mexer.' }, { s: 'kael', e: 'neutro', t: 'Lira? Que foi?' }, { s: 'lira', e: 'triste', t: 'Nada. Achei que tinha ouvido uma coisa. Deve ser o sino da praça.' }, { s: 'nar', t: 'A praça de Aurélia não tem sino.' }, { s: 'bram', e: 'alegre', t: 'Lutar dá uma fome danada. Alguém trouxe lanche? Ninguém? Que grupo mal organizado.' }])); }
   if (!first) autoSalva();
   if (first) { flags.treino = 1; arrumaMundo(); startDialog([{ s: 'bram', e: 'alegre', t: 'HA! Viram só? Esse capim nunca mais vai mexer com a gente!' }, { s: 'lira', e: 'alegre', t: 'E olha que o Kael e eu ainda temos a Lâmina de Seiva para mostrar.' }, { s: 'kael', e: 'alegre', t: 'A gente faz um bom time. Mais uma rodada no capim?' }, { s: 'lira', e: 'piscando', t: 'Só se o Bram prometer não pisar nas minhas flores.' }, { s: 'bram', e: 'surpreso', t: 'Ei, tem um homem parado ali na estrada, do lado de uma carroça torta.' }, { do: () => setTimeout(autoSalva, 60) }]); }
 }
@@ -4964,7 +4967,7 @@ function fimGuardiao() {
   startDialog([{ s: 'nar', t: 'O Guardião se desfaz. As pedras rolam para dentro do rio, uma atrás da outra, e param em fila.' }, { s: 'bram', e: 'surpreso', t: 'Ele... fez um caminho pra gente?' }, { s: 'lira', e: 'neutro', t: 'Acho que ele não queria brigar. Só estava guardando a passagem.' },
     { s: 'nar', t: 'No musgo que sobrou há uma runa lisa e quente.' }, { s: 'kael', e: 'surpreso', t: 'É a mesma marca do pingente do vô!' },
     { s: 'nar', t: 'Preso nas raízes há um rolo de couro: o mapa dos Campos do Leste.' },
-    { do: () => { giveItem(); toast('Novos itens: Runa e Mapa dos Campos'); } }, { s: 'lira', e: 'alegre', t: flags.loja ? 'O Elias entende de runa. Vamos mostrar pra ele antes de seguir?' : 'Aquele homem da carroça tinha ferramentas de artesão. Será que ele entende disso?' }, { do: () => setTimeout(autoSalva, 60) }]);
+    { do: () => { giveItem(); toast('Novos itens: Runa e Mapa dos Campos'); } }, { s: 'bram', e: 'neutro', t: 'Vocês repararam que eu fui na frente? Meu pai ia gostar de ver.' }, { s: 'kael', e: 'neutro', t: 'Você tremia o tempo todo.' }, { s: 'bram', e: 'triste', t: 'Tremer pode. Ele só me pediu pra não sair da frente.' }, { s: 'lira', e: 'alegre', t: flags.loja ? 'O Elias entende de runa. Vamos mostrar pra ele antes de seguir?' : 'Aquele homem da carroça tinha ferramentas de artesão. Será que ele entende disso?' }, { do: () => setTimeout(autoSalva, 60) }]);
 }
 function talkElias() {
   if (!flags.loja) {
@@ -5302,15 +5305,16 @@ function fimSenhor() {
   flags.senhor = 1; arrumaRota('monte');
   startDialog([{ s: 'nar', t: 'O Senhor do Pico se deita devagar. O vento para, e flores brotam na neve das costas.' }, { s: 'bram', e: 'alegre', t: 'A gente ganhou de um urso. Um URSO. Ninguém vai acreditar.' }, { s: 'nar', t: 'Sob a pata dele há um rolo de couro: o mapa da Montanha do Pico. Enrolado nele, um cachecol vermelho, gasto e muito bem remendado.' }, { s: 'lira', e: 'triste', t: 'Alguém tricotou isto pra alguém. A Ilse devia ver.' }, { do: () => pegaMemoria('cachecol', 1) },
     { do: () => { giveItem(); toast('Novo item: Mapa da Montanha'); } }, { s: 'nar', t: 'No alto do mapa, a espiral aponta para além das nuvens.' }, { s: 'kael', e: 'neutro', t: 'O vô subiu por aqui. Ainda tem caminho pela frente.' },
+    { s: 'bram', e: 'triste', t: 'Sabe por que eu como tanto? Quando a boca tá cheia, não dá pra ver que eu tô com medo.' }, { s: 'lira', e: 'surpreso', t: 'Você comeu o caminho inteiro.' }, { s: 'bram', e: 'neutro', t: 'Pois é. E não saí da frente.' },
     cena('mapa'), { s: 'nar', t: 'No fim da tarde, o mapa se abre no colo do Kael. Além do pico, a espiral marca três lugares: as colinas, o pântano e o mar.' },
-    { s: 'lira', e: 'triste', t: 'São três caminhos. E cada um vai pra um lado.' }, { s: 'bram', e: 'neutro', t: 'Então a gente decide junto. Depois do festival.' },
+    { s: 'lira', e: 'triste', t: 'São três caminhos. E cada um vai pra um lado.' }, { s: 'lira', e: 'neutro', t: 'Se a voz que eu ouvi vem de algum lugar, é do pântano. Eu vou querer ir.' }, { s: 'bram', e: 'neutro', t: 'Querer pode. Sozinha, não.' }, { s: 'bram', e: 'neutro', t: 'Então a gente decide junto. Depois do festival.' },
     cena('sonho'), { s: 'nar', t: 'Naquela noite, o sonho volta. Desta vez, o homem de capa para e olha para trás.' }, { s: 'nar', t: '"Cresça primeiro, Kael. Eu espero."' }, cena(),
     { do: () => setTimeout(fimParte1, 250) }]);
 }
 function fimAnciao() {
   flags.anciao = 1; arrumaRota('mata');
   startDialog([{ s: 'nar', t: 'O Ancião dobra as patas e se deita. Onde o corpo toca o chão, nascem flores.' }, cena('anciao'), { s: 'nar', t: 'Da luz no peito dele surge um homem de avental, ajoelhado. Ele pousa a mão na cabeça do cervo, olha para os três e some.' }, { s: 'lira', e: 'triste', t: 'Ele não morreu. Voltou a dormir.' }, { s: 'bram', e: 'surpreso', t: 'Vocês viram o homem? Digam que viram o homem.' }, { s: 'lira', e: 'triste', t: 'Vi. Parecia cansado.' }, cena(), { s: 'nar', t: 'Entre os chifres, o rolo de couro se solta: o mapa da Floresta da Névoa.' },
-    { do: () => { giveItem(); toast('Novo item: Mapa da Floresta'); } }, { s: 'nar', t: 'Na casca do mapa há a mesma marca do pingente, e um nome quase apagado.' }, { s: 'kael', e: 'surpreso', t: 'É o nome do meu avô...' }, { s: 'bram', e: 'neutro', t: 'Então ele passou por aqui. E a gente vai atrás.' }, { do: () => setTimeout(autoSalva, 60) }]);
+    { do: () => { giveItem(); toast('Novo item: Mapa da Floresta'); } }, { s: 'nar', t: 'Na casca do mapa há a mesma marca do pingente, e um nome quase apagado.' }, { s: 'kael', e: 'surpreso', t: 'É o nome do meu avô...' }, { s: 'bram', e: 'neutro', t: 'Então ele passou por aqui. E a gente vai atrás.' }, { s: 'lira', e: 'triste', t: 'Eu preciso contar uma coisa. Desde o inverno, a névoa me chama na janela. Com a voz da minha mãe.' }, { s: 'bram', e: 'surpreso', t: 'Mas a sua mãe tava dormindo no quarto do lado!' }, { s: 'lira', e: 'triste', t: 'Eu sei. Por isso uma noite eu perguntei quem era.' }, { s: 'kael', e: 'surpreso', t: 'E o que respondeu?' }, { s: 'lira', e: 'triste', t: 'Nada. De manhã tinha uma espiral molhada no vidro. Do lado de dentro.' }, { s: 'bram', e: 'bravo', t: 'Da próxima vez bate na parede. Eu moro do lado. Vou de pijama mesmo.' }, { s: 'kael', e: 'neutro', t: 'Quem volta junto, volta inteiro. Você não fica mais sozinha com isso.' }, { do: () => setTimeout(autoSalva, 60) }]);
 }
 // ---------- Montanha (Rota 3): entra pelo leste da floresta, depois do Ancião. Protetor: o Senhor do Pico ----------
 const MONTE = { w: 1200, h: 1100 }, PICO = [640, 176];

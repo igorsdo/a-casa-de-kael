@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-28a',
+    pt: ['Histórias da Lira, do Bram e do Kael', 'Novas cenas revelam o que cada um esconde, ao longo das lutas, da floresta e da montanha.', 'Depois do Ancião, fale com Doran.'],
+    en: ['Stories of Lira, Bram and Kael', 'New scenes reveal what each one is hiding, through the battles, the forest and the mountain.', 'After the Ancient, talk to Doran.'],
+    es: ['Historias de Lira, Bram y Kael', 'Nuevas escenas revelan lo que cada uno esconde, en los combates, el bosque y la montaña.', 'Después del Anciano, habla con Doran.'] },
   { d: '2026-12-27v',
     pt: ['Fim da primeira parte', 'Depois do Senhor do Pico há uma cena de fechamento, e o mundo continua aberto.', 'Uma seta dourada mostra para onde ir na missão principal.'],
     en: ['End of part one', 'A closing scene follows the Lord of the Peak, and the world stays open.', 'A golden arrow shows where to go for the main quest.'],
