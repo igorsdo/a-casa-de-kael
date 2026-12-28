@@ -4460,31 +4460,35 @@ const naRotaSemMapa = x => x > VILLW && !temMapaCampos();
 const achado = id => { const l = LUGARES.find(l => l[0] === id); if (l && l[2] > VILLW) return temMapaCampos(); return id === 'kael' || !!flags.lugar?.[id]; };
 function baseMapa() {
   if (MAPA.base) return MAPA.base; const r = rooms.vila, [c, x] = mk(VW, VH); x.drawImage(r.bg, 0, 0);
-  for (const pr of [...r.props].sort((a, b) => a.y - b.y)) pr.d(x);
-  for (const t of TREES) { const s0 = t.s || 1; ell(x, t.x + 4, t.y - 10, 17 * s0, 8 * s0, 'rgba(10,20,20,.35)'); ell(x, t.x, t.y - 24 * s0, 17 * s0, 17 * s0, t.kind === 'gold' ? '#a8761e' : t.kind === 'pine' ? '#1e3a2a' : '#2e6a2a'); ell(x, t.x - 4 * s0, t.y - 29 * s0, 10 * s0, 9 * s0, t.kind === 'gold' ? '#d8a830' : t.kind === 'pine' ? '#2e5238' : '#4a8a34'); }
+  for (const it of [...r.props.map(pr => ({ y: pr.y, f: () => { pr.d(x); pr.a?.(x); } })), ...TREES.map(t => ({ y: t.y, f: () => drawTree(x, t) })), ...BUSH.map(b => ({ y: b.y, f: () => drawBush(x, b) })), ...(TGS ? [...TGR].map(([row]) => ({ y: row + 4.9, f: () => { for (let X = 0; X < VW; X += W) drawTallRow(x, row, X); } })) : [])].sort((a, b) => a.y - b.y)) it.f(); // casas, árvores, barracas e cercas como no jogo
   return (MAPA.base = c);
 }
 const posKael = () => P.room === 'vila' ? [P.x, P.y] : AREAS[P.room] ? [882, 730] : [235, 250];
 function desenhaMapa() {
   if (AREAS[MAPA.vista]) return desenhaMapaMata();
   if (MAPA.vista !== 'vila' && MAPA.vista !== 'campos' && ARTE_MAPA.complete && ARTE_MAPA.width) return desenhaMundo();
-  const cid = MAPA.vista === 'vila', W0 = cid ? VILLW : VW, k = 900 / W0, cv = $('mapaCv'); cv.width = 900; cv.height = Math.round(VH * k); const x = cv.getContext('2d');
-  x.imageSmoothingEnabled = true; x.drawImage(baseMapa(), 0, 0, W0, VH, 0, 0, cv.width, cv.height);
+  const cid = MAPA.vista === 'vila', OX = cid ? 0 : VILLW, W0 = cid ? VILLW : VW - VILLW, k = 900 / W0, cv = $('mapaCv'); cv.width = 900; cv.height = Math.round(VH * k); const x = cv.getContext('2d'), aqui = X => X >= OX && X < OX + W0; // vila e campos: um mapa para cada
+  x.imageSmoothingEnabled = true; x.drawImage(baseMapa(), OX, 0, W0, VH, 0, 0, cv.width, cv.height);
   x.fillStyle = 'rgba(232,206,150,.14)'; x.fillRect(0, 0, cv.width, cv.height);
+  x.translate(-OX * k, 0); // daqui em diante, coordenadas do mundo
   const [f, fx] = mk(Math.ceil(VW / CEL) + 2, Math.ceil(VH / CEL) + 2); // névoa de baixa resolução, ampliada com bordas suaves
   for (let i = 0; i < f.width; i++) for (let j = 0; j < f.height; j++) if ((i - 1) * CEL >= VILLW ? !temMapaCampos() : !flags.mapa?.[(i - 1) + ',' + (j - 1)]) { fx.fillStyle = '#0d1b1c'; fx.fillRect(i, j, 1, 1); }
   x.drawImage(f, -CEL * k, -CEL * k, f.width * CEL * k, f.height * CEL * k);
   const txt = (t, X, Y, tam, cor) => { x.font = `600 ${tam}px "Pixelify Sans", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.strokeStyle = 'rgba(8,16,16,.9)'; x.lineJoin = 'round'; x.strokeText(t, X, Y); x.fillStyle = cor; x.fillText(t, X, Y); };
-  for (const p of PONTOS) if (p.sala === 'vila' && p.x < W0 && !naRotaSemMapa(p.x) && flags.colhe?.[p.id]) ell(x, p.x * k, p.y * k, 3, 3, falta(p) ? '#8a9a8a' : '#b0f070');
-  for (const q of SEGREDOS) if (q.x < W0 && !naRotaSemMapa(q.x) && flags.baus?.[q.id]) { R(x, '#1a0c04', q.x * k - 6, q.y * k - 6, 12, 10); R(x, '#f0c060', q.x * k - 5, q.y * k - 5, 10, 8); R(x, '#4a2a14', q.x * k - 5, q.y * k - 2, 10, 2); }
-  if (cid) listaCidade().forEach(([id, , X, Y], n) => { const on = MAPA.sel === id; ell(x, X * k, Y * k, on ? 14 : 11, on ? 14 : 11, '#10201f'); ell(x, X * k, Y * k, on ? 12 : 9, on ? 12 : 9, on ? '#f0c060' : '#c07a3e'); txt(String(n + 1), X * k, Y * k + 1, on ? 15 : 13, '#fff6dc'); });
+  for (const p of PONTOS) if (p.sala === 'vila' && aqui(p.x) && !naRotaSemMapa(p.x) && flags.colhe?.[p.id]) ell(x, p.x * k, p.y * k, 3, 3, falta(p) ? '#8a9a8a' : '#b0f070');
+  for (const q of SEGREDOS) if (aqui(q.x) && !naRotaSemMapa(q.x) && flags.baus?.[q.id]) { R(x, '#1a0c04', q.x * k - 6, q.y * k - 6, 12, 10); R(x, '#f0c060', q.x * k - 5, q.y * k - 5, 10, 8); R(x, '#4a2a14', q.x * k - 5, q.y * k - 2, 10, 2); }
+  if (cid) { const postos = []; // cada lugar leva o nome escrito; se bater em outro nome, sobe
+    listaCidade().forEach(([id, nome, X, Y]) => { const on = MAPA.sel === id, px0 = X * k, py0 = Y * k; ell(x, px0, py0, on ? 8 : 6, on ? 8 : 6, '#10201f'); ell(x, px0, py0, on ? 6 : 4, on ? 6 : 4, on ? '#f0c060' : '#c07a3e');
+      const t = nome.replace(/ \(.*\)$/, ''); x.font = '600 13px "Pixelify Sans", monospace'; const w = x.measureText(t).width + 6, tx = clamp(px0, w / 2, 900 - w / 2);
+      let ty = py0 + 15; for (const d of [15, -14, 29, -28, 43]) { ty = py0 + d; if (!postos.some(([a, b, c]) => Math.abs(a - tx) < (c + w) / 2 && Math.abs(b - ty) < 13)) break; }
+      postos.push([tx, ty, w]); txt(t, tx, ty, 13, on ? '#ffe08a' : '#fff6dc'); }); }
   else {
-    if (flags.mapa?.['8,4']) txt('Vila de Aurélia', 900 * k, 300 * k, 24, '#f0c060'); if (flags.areas?.campos) { txt('Campos do Leste', 2180 * k, 300 * k, 22, '#f0c060'); if (temMapaCampos()) txt('rio Claro', 2595 * k, 200 * k, 14, '#a8e0e8'); else { txt('sem mapa', 2250 * k, 420 * k, 17, '#d8c8a0'); txt('vença o protetor', 2250 * k, 500 * k, 14, '#d8c8a0'); } }
+    if (flags.areas?.campos) { txt('Campos do Leste', 2180 * k, 300 * k, 22, '#f0c060'); if (temMapaCampos()) txt('rio Claro', 2595 * k, 200 * k, 14, '#a8e0e8'); else { txt('sem mapa', 2250 * k, 420 * k, 17, '#d8c8a0'); txt('vença o protetor', 2250 * k, 500 * k, 14, '#d8c8a0'); } }
     txt('?', 2660 * k, 620 * k, 22, '#d8c8a0');
-    const sel = LUGARES.find(l => l[0] === MAPA.sel); if (sel) ell(x, sel[2] * k, sel[3] * k, 7, 7, '#f0c060');
+    const sel = LUGARES.find(l => l[0] === MAPA.sel); if (sel && aqui(sel[2])) ell(x, sel[2] * k, sel[3] * k, 7, 7, '#f0c060');
   }
-  const am = principal()?.alvo?.(); if (am) { const [ax, ay] = am[2] === 'vila' ? am : [235, 215]; if (ax < W0) { const X = ax * k, Y = ay * k - 24; x.save(); x.translate(X, Y); x.rotate(Math.PI / 4); R(x, '#10201f', -9, -9, 18, 18); R(x, '#f0c060', -7, -7, 14, 14); x.restore(); x.font = '900 14px Nunito, sans-serif'; x.fillStyle = '#3a2408'; x.fillText('!', X, Y + 1); } }
-  const [px0, py0] = posKael(); if (px0 < W0) { ell(x, px0 * k, py0 * k, 9, 9, '#10201f'); ell(x, px0 * k, py0 * k, 7, 7, '#fff6dc'); ell(x, px0 * k, py0 * k, 4, 4, '#d83828'); txt('Kael', px0 * k, py0 * k - 17, 13, '#fff6dc'); }
+  const am = principal()?.alvo?.(); if (am) { const [ax, ay] = am[2] === 'vila' ? am : [235, 215]; if (aqui(ax)) { const X = ax * k, Y = ay * k - 24; x.save(); x.translate(X, Y); x.rotate(Math.PI / 4); R(x, '#10201f', -9, -9, 18, 18); R(x, '#f0c060', -7, -7, 14, 14); x.restore(); x.font = '900 14px Nunito, sans-serif'; x.fillStyle = '#3a2408'; x.fillText('!', X, Y + 1); } }
+  const [px0, py0] = posKael(); if (aqui(px0)) { ell(x, px0 * k, py0 * k, 9, 9, '#10201f'); ell(x, px0 * k, py0 * k, 7, 7, '#fff6dc'); ell(x, px0 * k, py0 * k, 4, 4, '#d83828'); txt('Kael', px0 * k, py0 * k - 17, 13, '#fff6dc'); }
 }
 // mapa do mundo ilustrado (titulo/mapa.jpg): nuvens cobrem o que ainda não foi visitado
 const ARTE_MAPA = new Image(); ARTE_MAPA.src = 'titulo/mapa.jpg';
@@ -4513,7 +4517,7 @@ function renderMapa() {
   if (AREAS[MAPA.vista]) { $('mapaTit').textContent = AREAS[MAPA.vista].nome; $('mapaL').innerHTML = '<button data-v="mundo" data-k="v:mundo">‹ Voltar ao mundo</button>'; $('mapaDica').textContent = AREAS[MAPA.vista].mapa; desenhaMapa(); const f = $('mapaL').querySelector('button'); if (document.body.classList.contains('kb')) f.classList.add('foco'); return; }
   const cid = MAPA.vista === 'vila', b = (at, t, on) => `<button ${at} class="${on ? 'on' : ''}">${t}</button>`;
   $('mapaTit').textContent = cid ? 'Vila de Aurélia' : MAPA.vista === 'campos' ? 'Campos do Leste' : 'Mapa';
-  if (cid) { const l = listaCidade(); $('mapaL').innerHTML = b('data-v="mundo" data-k="v:mundo"', '‹ Voltar ao mundo') + l.map(([id, nome], n) => b(`data-l="${id}" data-k="l:${id}"`, `<em>${n + 1}</em>${nome}`, MAPA.sel === id)).join(''); $('mapaDica').textContent = `${l.length} de ${LUGARES.filter(q => q[2] < VILLW).length} lugares descobertos`; }
+  if (cid) { const l = listaCidade(); $('mapaL').innerHTML = b('data-v="mundo" data-k="v:mundo"', '‹ Voltar ao mundo') + l.map(([id, nome], n) => b(`data-l="${id}" data-k="l:${id}"`, nome, MAPA.sel === id)).join(''); $('mapaDica').textContent = `${l.length} de ${LUGARES.filter(q => q[2] < VILLW).length} lugares descobertos`; }
   else { const campos = LUGARES.filter(l => l[2] > VILLW && achado(l[0]));
     $('mapaL').innerHTML = '<u>Cidades</u>' + b('data-v="vila" data-k="v:vila"', 'Vila de Aurélia <span>›</span>') + (flags.areas?.campos ? '<u>Rotas</u><h5>Campos do Leste</h5>' + (temMapaCampos() ? (MAPA.vista === 'campos' ? b('data-v="mundo" data-k="v:mundo"', '‹ Voltar ao mundo') : b('data-v="campos" data-k="v:campos"', 'Abrir o mapa <span>›</span>')) : '') + campos.map(([id, nome]) => b(`data-l="${id}" data-k="l:${id}"`, nome, MAPA.sel === id)).join('') : '') + (flags.areas?.mata ? '<h5>Floresta da Névoa</h5>' + (flags.anciao ? b('data-v="mata" data-k="v:mata"', 'Abrir o mapa <span>›</span>') : '<button data-k="v:semmata">sem mapa: vença o protetor</button>') : '') + (flags.areas?.monte ? '<h5>Montanha do Pico</h5>' + (flags.senhor ? b('data-v="monte" data-k="v:monte"', 'Abrir o mapa <span>›</span>') : '<button data-k="v:semmonte">sem mapa: vença o protetor</button>') : '');
     $('mapaDica').textContent = tecla('Toque numa cidade para ver o mapa dela', 'Setas escolhem, Espaço abre, M fecha'); }

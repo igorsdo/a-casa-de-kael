@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27m',
+    pt: ['Mapa mais fácil de ler', 'A vila aparece com casas, árvores e o nome de cada lugar.', 'Vila de Aurélia e Campos do Leste agora têm mapas separados.'],
+    en: ['An easier map', 'The village shows its houses, trees and the name of each place.', 'Aurélia Village and the East Fields now have separate maps.'],
+    es: ['Un mapa más claro', 'La aldea muestra casas, árboles y el nombre de cada lugar.', 'La aldea de Aurélia y los Campos del Este ahora tienen mapas separados.'] },
   { d: '2026-12-27l',
     pt: ['A praça mais caprichada', 'As mercadorias agora ficam apoiadas nos balcões, sem passar da cobertura.', 'As pedras em volta da fonte ganharam o traço novo.', 'As portas abrem e fecham quando um morador entra ou sai.'],
     en: ['A tidier square', 'Goods now sit on the stall counters, under the awnings.', 'The stones around the fountain have the new art.', 'Doors open and close when a villager goes in or out.'],
