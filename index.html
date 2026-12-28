@@ -662,6 +662,18 @@ body.kb.battle #bMsg:not(.nivel){top:92px;left:max(50%,calc(var(--enw) + 182px))
 body:not(.kb) :is(#party,#bEn,#bOrd,#bParty,#bAct){zoom:max(var(--hz,1),.88)}
 #party,#bEn,body.battle:not(.kb) #bEn{left:calc(12px + env(safe-area-inset-left));top:10px}
 body.kb.battle #bParty{right:calc(12px + env(safe-area-inset-right));bottom:12px}
+/* quadro do grupo sem a coluna Vez: a última coluna guarda só os ícones de estado */
+#bParty{width:272px}
+body.battle:not(.kb) #bParty .pr,body.battle:not(.kb) #bParty .hd{grid-template-columns:20px 38px 50px 42px 1fr}
+body.battle:not(.kb) #bParty{width:192px}
+/* quadro do herói em colunas: nome e nível nas pontas; ícone, barra e número alinhados */
+#party>div{display:grid;grid-template-columns:10px 92px auto;column-gap:5px;row-gap:3px;align-items:center}
+#party .nm{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}
+#party .nm b{margin:0}
+#party .row{display:contents}
+#party .row u{justify-self:center;margin:0}
+#party .row .bar,#party .row .bar.xp{width:100%;height:4px;margin:0}
+#party .row s{justify-self:end;text-align:right;line-height:10px;margin:0;min-width:0;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
