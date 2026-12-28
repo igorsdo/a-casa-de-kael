@@ -981,7 +981,7 @@ function quandoLivre(ms, f) { setTimeout(() => mode === 'play' && !BT && !paused
 function changeRoom(ex) {
   if (ex.to === 'monte' && !flags.monte) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Que frio! A trilha sobe até sumir nas nuvens.' }, { s: 'bram', e: 'neutro', t: 'Minha pele de lobo finalmente vai servir pra alguma coisa.' }, { s: 'kael', e: 'neutro', t: 'O mapa do vô aponta lá pro alto. Vamos.' }, { s: 'kael', e: 'triste', t: 'Eu prometi pro meu pai que não ia na floresta. Agora tô subindo uma montanha.' }, { s: 'lira', e: 'neutro', t: 'Você quer voltar?' }, { s: 'kael', e: 'neutro', t: 'Quero. E quero saber do vô. Os dois ao mesmo tempo.' }, { s: 'bram', e: 'neutro', t: 'Então sobe agora e pede desculpa depois. Com pão de mel.' }]));
   if (ex.to === 'mata' && !noAto1()) return cenaPortao(ex);
-  if (ex.to === 'mata' && !flags.mata) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Escutem. Não tem um passarinho cantando.' }, { s: 'bram', e: 'surpreso', t: '...Alguém falou meu nome.' }, { s: 'kael', e: 'neutro', t: 'Bram.' }, { s: 'lira', e: 'neutro', t: 'Bram.' }, { s: 'bram', e: 'alegre', t: 'Certo. Foram vocês. Melhor assim.' }, { s: 'nar', t: 'Nenhum dos dois tinha falado antes.' }, { s: 'lira', e: 'triste', t: 'Bram... a voz. Ela falou do jeito que a sua mãe fala?' }, { s: 'bram', e: 'surpreso', t: 'Falou. Como você sabe?' }, { s: 'lira', e: 'triste', t: '...Chute. Vamos andando.' }]));
+  if (ex.to === 'mata' && !flags.mata) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Escutem. Não tem um passarinho cantando.' }, { do: () => nevoa() }, { s: 'bram', e: 'surpreso', t: '...Alguém falou meu nome.' }, { s: 'kael', e: 'neutro', t: 'Bram.' }, { s: 'lira', e: 'neutro', t: 'Bram.' }, { s: 'bram', e: 'alegre', t: 'Certo. Foram vocês. Melhor assim.' }, { s: 'nar', t: 'Nenhum dos dois tinha falado antes.' }, { s: 'lira', e: 'triste', t: 'Bram... a voz. Ela falou do jeito que a sua mãe fala?' }, { s: 'bram', e: 'surpreso', t: 'Falou. Como você sabe?' }, { s: 'lira', e: 'triste', t: '...Chute. Vamos andando.' }]));
   mode = 'fade'; $('fade').classList.remove('hide');
   setTimeout(async () => { try { await esperaRegiao(ex.to); } catch (e) { return semRede(); } setRoom(ex.to, ex.at, ex.face); espalha(); setTimeout(() => { $('fade').classList.add('hide'); mode = 'play'; autoSalva();
     if (ex.to === 'vila' && !flags.vila) { flags.vila = 1; setTimeout(() => startDialog([{ s: 'kael', e: 'alegre', t: 'Uau... a praça tá toda enfeitada pro festival!' }, { s: 'kael', e: 'neutro', t: 'Lira e Bram devem estar perto da fonte.' }]), 450); }
@@ -990,13 +990,19 @@ function changeRoom(ex) {
 
 // ---------- Diálogo ----------
 let D = null; // {q: fila, cur, shown, done, choice, sel}
+// a névoa chama: sussurro e tela mais escura. Com número, passa sozinho; com true fica até nevoa(false) ou o fim da conversa
+function nevoa(quanto = 3200) {
+  const n = $('nevoa'); clearTimeout(nevoa.t); n.classList.toggle('on', !!quanto);
+  if (quanto) sfx('sussurro');
+  if (quanto > 1) nevoa.t = setTimeout(() => n.classList.remove('on'), quanto);
+}
 function startDialog(lines) { D = { q: lines.slice(), cur: null }; mode = 'dlg'; document.body.classList.add('talk'); $('prompt').style.display = 'none'; nextLine(); }
 // Ilustração de cena atrás da caixa de fala.
 const CENAS_ARTE = { portao: '50% 35%', anciao: '50% 92%', mapa: '50% 50%', sonho: '50% 30%' }; // nome: enquadramento quando a tela é mais larga que o desenho
 const cena = id => ({ do: () => { const el = $('cena'); if (id && !CENAS_ARTE[id]) return; if (id) { el.style.backgroundImage = `url(titulo/${id === 'mapa' || id === 'sonho' ? '' : 'cena_'}${id}.jpg)`; el.style.backgroundPosition = CENAS_ARTE[id]; } el.classList.toggle('on', !!id); document.body.classList.toggle('ilustra', !!id); } });
 function nextLine() {
   const L = D.q.shift();
-  if (!L) { D = null; document.body.classList.remove('talk', 'cenaAlta'); if (mode === 'dlg') mode = BT ? 'battle' : 'play'; $('dlg').style.display = 'none'; $('ch').style.display = 'none'; return; }
+  if (!L) { D = null; $('nevoa').classList.remove('on'); document.body.classList.remove('talk', 'cenaAlta'); if (mode === 'dlg') mode = BT ? 'battle' : 'play'; $('dlg').style.display = 'none'; $('ch').style.display = 'none'; return; }
   if (L.do) { L.do(); return nextLine(); }
   if (L.choice) { return showChoice(L); }
   D.cur = { ...L, t: TR(L.t) }; D.shown = 0; D.done = false;
@@ -4685,7 +4691,7 @@ function entregaPedido(q) {
   D.q.unshift({ s: 'nar', t: `Missão concluída! O grupo ganhou ${q.xp} EXP.` }, { s: 'nar', t: `Você recebeu: ${g.join(', ')}.` }, ...(r.item ? [{ s: 'nar', t: 'É uma peça única. Equipe pelo Inventário, em Equipamentos.' }] : []), ...(ups.length ? [{ s: 'nar', t: `O grupo subiu para o nível ${HERO.nv}!` }] : []), ...novos.map(t => ({ s: 'nar', t })));
   setTimeout(autoSalva, 60);
 }
-for (const k of new Set(PEDIDOS.map(q => q.quem))) { const fala = NPC[k].talk; NPC[k].talk = () => (k === 'doran' && flags.casa_pai !== faseCasa() ? null : falaPedido(k)) /* a conversa da história vem antes */ || fala(); }
+for (const k of new Set(PEDIDOS.map(q => q.quem))) { const fala = NPC[k].talk; NPC[k].talk = () => (k === 'doran' && (flags.casa_pai !== faseCasa() || (flags.anciao && !flags.arcoPai)) ? null : falaPedido(k)) /* a conversa da história vem antes */ || fala(); }
 function marcaPedido(x, n) { // sinal sobre quem tem pedido novo (!) ou espera a entrega (losango)
   if (BT || mode !== 'play') return; let e = ''; for (const q of PEDIDOS) if (NPC[q.quem] === n) { const s = estadoPed(q); if (s === 'pronto') { e = s; break; } if (s === 'novo') e = s; } if (!e) return;
   const X = Math.round(n.x), Y = Math.round(n.y - (n.hopY || 0) - IMG[n.img].height - 7 + Math.sin(t0 * 3) * 1.5); glowW(x, X, Y, 9, '255,214,120', .45);
@@ -5314,7 +5320,7 @@ function fimSenhor() {
 function fimAnciao() {
   flags.anciao = 1; arrumaRota('mata');
   startDialog([{ s: 'nar', t: 'O Ancião dobra as patas e se deita. Onde o corpo toca o chão, nascem flores.' }, cena('anciao'), { s: 'nar', t: 'Da luz no peito dele surge um homem de avental, ajoelhado. Ele pousa a mão na cabeça do cervo, olha para os três e some.' }, { s: 'lira', e: 'triste', t: 'Ele não morreu. Voltou a dormir.' }, { s: 'bram', e: 'surpreso', t: 'Vocês viram o homem? Digam que viram o homem.' }, { s: 'lira', e: 'triste', t: 'Vi. Parecia cansado.' }, cena(), { s: 'nar', t: 'Entre os chifres, o rolo de couro se solta: o mapa da Floresta da Névoa.' },
-    { do: () => { giveItem(); toast('Novo item: Mapa da Floresta'); } }, { s: 'nar', t: 'Na casca do mapa há a mesma marca do pingente, e um nome quase apagado.' }, { s: 'kael', e: 'surpreso', t: 'É o nome do meu avô...' }, { s: 'bram', e: 'neutro', t: 'Então ele passou por aqui. E a gente vai atrás.' }, { s: 'lira', e: 'triste', t: 'Eu preciso contar uma coisa. Desde o inverno, a névoa me chama na janela. Com a voz da minha mãe.' }, { s: 'bram', e: 'surpreso', t: 'Mas a sua mãe tava dormindo no quarto do lado!' }, { s: 'lira', e: 'triste', t: 'Eu sei. Por isso uma noite eu perguntei quem era.' }, { s: 'kael', e: 'surpreso', t: 'E o que respondeu?' }, { s: 'lira', e: 'triste', t: 'Nada. De manhã tinha uma espiral molhada no vidro. Do lado de dentro.' }, { s: 'bram', e: 'bravo', t: 'Da próxima vez bate na parede. Eu moro do lado. Vou de pijama mesmo.' }, { s: 'kael', e: 'neutro', t: 'Quem volta junto, volta inteiro. Você não fica mais sozinha com isso.' }, { do: () => setTimeout(autoSalva, 60) }]);
+    { do: () => { giveItem(); toast('Novo item: Mapa da Floresta'); } }, { s: 'nar', t: 'Na casca do mapa há a mesma marca do pingente, e um nome quase apagado.' }, { s: 'kael', e: 'surpreso', t: 'É o nome do meu avô...' }, { s: 'bram', e: 'neutro', t: 'Então ele passou por aqui. E a gente vai atrás.' }, { do: () => nevoa(true) }, { s: 'lira', e: 'triste', t: 'Eu preciso contar uma coisa. Desde o inverno, a névoa me chama na janela. Com a voz da minha mãe.' }, { s: 'bram', e: 'surpreso', t: 'Mas a sua mãe tava dormindo no quarto do lado!' }, { s: 'lira', e: 'triste', t: 'Eu sei. Por isso uma noite eu perguntei quem era.' }, { s: 'kael', e: 'surpreso', t: 'E o que respondeu?' }, { s: 'lira', e: 'triste', t: 'Nada. De manhã tinha uma espiral molhada no vidro. Do lado de dentro.' }, { do: () => nevoa(false) }, { s: 'bram', e: 'bravo', t: 'Da próxima vez bate na parede. Eu moro do lado. Vou de pijama mesmo.' }, { s: 'kael', e: 'neutro', t: 'Quem volta junto, volta inteiro. Você não fica mais sozinha com isso.' }, { do: () => setTimeout(autoSalva, 60) }]);
 }
 // ---------- Montanha (Rota 3): entra pelo leste da floresta, depois do Ancião. Protetor: o Senhor do Pico ----------
 const MONTE = { w: 1200, h: 1100 }, PICO = [640, 176];

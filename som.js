@@ -350,6 +350,13 @@ window.SOM = (() => {
   const em = u => u ? { x: u.x, y: u.y - 14, R: 900 } : {};
   let noGolpe = 0, itemT = -9;
   const mapaSfx = {
+    sussurro: () => { // a névoa chamando: sopro em três sílabas, feito na hora (sem arquivo)
+      const t = now(), d = 2.4, b = ctx.createBuffer(1, ctx.sampleRate * d, ctx.sampleRate), a = b.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = G(0), w = G(1.2); s.buffer = b; f.type = 'bandpass'; f.Q.value = 7;
+      for (const [ini, dur, hz, v] of [[0, .5, 900, .5], [.65, .4, 1700, .35], [1.2, 1.1, 640, .6]]) { f.frequency.setValueAtTime(hz, t + ini); f.frequency.linearRampToValueAtTime(hz * .7, t + ini + dur); g.gain.setValueAtTime(0, t + ini); g.gain.linearRampToValueAtTime(v, t + ini + dur * .4); g.gain.linearRampToValueAtTime(0, t + ini + dur); }
+      s.connect(f).connect(g); g.connect(EFX); g.connect(w).connect(REV); s.start(t); s.onended = () => { g.disconnect(); w.disconnect(); };
+    },
     enc: () => { toca('encontro', { wet: .5 }); toca('capim_grande', { v: .9 }); }, turn: () => ui('ui_vez'), tick: () => ui('ui_tique'),
     ok: () => { if ($('equip').classList.contains('on')) ui('equipar'); else if (J.BT && J.BT.state === 'end') { ui('moedas', { v: 1.2 }); ui('ui_ok', { t: .15 }); } else ui('ui_ok'); },
     hit: () => noGolpe || toca('dano'), crit: () => { if (!noGolpe) toca(J.BT ? 'golpe_forte' : 'giro'); }, swing: () => toca('espada'), miss: () => toca('erro', em(J.BT?.actor)),

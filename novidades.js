@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-28b',
+    pt: ['A névoa ganha voz', 'Um sussurro e a tela mais escura quando ela chama o Bram e quando a Lira conta o segredo.'],
+    en: ['The mist has a voice', 'A whisper and a darker screen when it calls Bram and when Lira shares her secret.'],
+    es: ['La niebla tiene voz', 'Un susurro y la pantalla más oscura cuando llama a Bram y cuando Lira cuenta su secreto.'] },
   { d: '2026-12-28a',
     pt: ['Histórias da Lira, do Bram e do Kael', 'Novas cenas revelam o que cada um esconde, ao longo das lutas, da floresta e da montanha.', 'Depois do Ancião, fale com Doran.'],
     en: ['Stories of Lira, Bram and Kael', 'New scenes reveal what each one is hiding, through the battles, the forest and the mountain.', 'After the Ancient, talk to Doran.'],
