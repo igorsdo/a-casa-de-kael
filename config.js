@@ -140,9 +140,9 @@ function teclaCF(e) {
   else if (/^Digit[1-5]$/.test(c)) abaConf(+c[5] - 1);
 }
 for (const id of ['conf', 'novid']) {
-  const el = document.getElementById(id); el.addEventListener('pointerdown', e => e.stopPropagation());
+  const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.stopPropagation(); el.baixo = CF; }); // o toque que abriu o painel não escolhe nada
   el.addEventListener('click', e => { // clique, e não o toque inicial, para poder rolar a lista com o dedo
-    e.stopPropagation(); if (!CF) return; const t = e.target; if (t.closest('[data-f]')) { somMenu('tick'); return fechaCF(); }
+    e.stopPropagation(); if (!CF || (e.detail && el.baixo !== CF)) return; const t = e.target; if (t.closest('[data-f]')) { somMenu('tick'); return fechaCF(); }
     const a = t.closest('[data-aba]'), l = t.closest('[data-i]'); if (a) abaConf(+a.dataset.aba); else if (l) mudaConf(+l.dataset.i, +(t.closest('[data-d]')?.dataset.d || 1));
   });
 }

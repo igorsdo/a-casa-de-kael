@@ -5707,7 +5707,7 @@ const TUTORIAIS = {
   brilhante: ['Inimigo brilhante', ['Ele é mais forte que o normal, mas deixa mais itens quando cai.']],
   dupla: ['Técnica dupla', ['Ela ocupa um dos 3 espaços de Golpes. Dois heróis atacam juntos. Os dois gastam PM, e o parceiro precisa estar de pé.']],
   poder: ['Poder novo', ['Subindo de nível o grupo aprende golpes novos. Veja a lista em Atacar.']],
-  espada: ['Espada em mãos', ['No mapa, #toque em A#aperte Espaço# longe de pessoas e objetos para golpear. Repita para fazer o combo.', 'A espada corta o capim alto.']],
+  espada: ['Espada em mãos', ['No mapa, #toque no botão Espada#aperte C# para golpear. Repita para fazer o combo.', 'A espada corta o capim alto.']],
   mochila: ['Mochila', ['Aqui ficam itens, equipamentos, missões e materiais.', 'O botão Set sugerido veste o melhor conjunto no grupo.']],
   oficina: ['Oficina do Elias', ['Troque materiais e moedas por equipamentos melhores. Os materiais vêm das batalhas.', 'Elias também faz comidas, bombas, iscas e elixires. Cada lugar novo libera receitas.']],
   efeitos: ['Efeitos na batalha', ['Os sinais ao lado do nome mostram efeitos bons e ruins, como Regeneração, Força, Veneno e Lentidão. Eles duram algumas vezes.', 'Quem está se defendendo não pega efeito ruim. A Erva Medicinal tira todos.']],

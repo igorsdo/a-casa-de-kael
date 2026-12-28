@@ -508,7 +508,7 @@ body.paused #party,body.paused #hudR,body.talk.choose #quest{visibility:hidden}
 body:not(.kb) #bMapa,body:not(.kb) #bPause,body:not(.kb) #bInv{margin-left:-13.5px}
 body:not(.kb) #bMapa{margin-left:-57.5px}
 body:not(.kb) #bInv{margin-left:30.5px}
-body:not(.kb) #bMapa::after,body:not(.kb) #bPause::after,body:not(.kb) #bInv::after{content:"";position:absolute;inset:-9px}
+body:not(.kb) #bMapa::after,body:not(.kb) #bPause::after,body:not(.kb) #bInv::after{content:"";position:absolute;inset:-6px}
 body:not(.kb) #bB{width:48px;height:48px}
 body:not(.kb) .btn.sm{width:46px;height:46px}
 body:not(.kb) #bRun{min-height:44px}
@@ -516,6 +516,11 @@ body:not(.kb) #ch button,body:not(.kb) #mapaL button,body:not(.kb) #lojaL button
 body:not(.kb) #lojaL button{flex:none}
 body:not(.kb) #pause.on{row-gap:4px;max-height:98%;overflow-y:auto;box-sizing:border-box}
 body:not(.kb) #equip .eh button::after,body:not(.kb) #loja .lh button::after,body:not(.kb) #mapa .mh button::after{inset:-15px}
+/* toque: botões do topo e o X das janelas maiores, fáceis de acertar */
+body:not(.kb) #bMapa,body:not(.kb) #bPause,body:not(.kb) #bInv{width:34px;height:34px;margin-left:-17px}
+body:not(.kb) #bMapa{margin-left:-63px}
+body:not(.kb) #bInv{margin-left:29px}
+body:not(.kb) #equip .eh button,body:not(.kb) #loja .lh button,body:not(.kb) #mapa .mh button{min-width:34px;min-height:30px;font-size:19px;line-height:1}
 body:not(.kb) #saves .eh button{position:relative}
 body:not(.kb) #saves .eh button::after{content:"";position:absolute;inset:-9px}
 body:not(.kb) #bNav{padding:16px 10px;margin-top:0}

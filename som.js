@@ -25,7 +25,7 @@ window.SOM = (() => {
   };
   // rotas fora da vila: música e ambiente têm o nome da sala; perto do chefe, o tema dele é carregado antes
   const ROTAS = { mata: { chefe: 'anciao', ponto: [640, 1036] }, monte: { chefe: 'senhor', ponto: [640, 176] } };
-  const PADRAO = { ger: 100, mus: 80, amb: 100, fx: 100, voz: 100, fones: true }, CFG = Object.assign({ ...PADRAO }, (() => { try { return JSON.parse(localStorage.getItem('rpg_som') || '{}'); } catch (e) { return {}; } })());
+  const PADRAO = { ger: 100, mus: 70, amb: 100, fx: 100, voz: 100, fones: true }, CFG = Object.assign({ ...PADRAO }, (() => { try { return JSON.parse(localStorage.getItem('rpg_som') || '{}'); } catch (e) { return {}; } })());
   const salva = () => { try { localStorage.setItem('rpg_som', JSON.stringify(CFG)); } catch (e) {} };
   let ctx = null, M, LIM, MUS, DUCK, AMB, EFX, UI, REV, REVG = [], IDX = null, SHEET = null, sheetOff = 0, LACOS = {}, espaco = '';
   const BUF = new Map(), RAW = new Map(), usado = {};
