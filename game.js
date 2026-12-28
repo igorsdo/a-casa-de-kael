@@ -2225,7 +2225,7 @@ function drawPond(x) {
   const [cx, cy, rx, ry] = POND;
   x.save(); x.beginPath(); x.ellipse(cx, cy, rx - 3, ry - 3, 0, 0, 7); x.clip();
   for (const d of DUCKS) {
-    const X = cx + 10 + Math.cos(d.a) * d.rx, Y = cy + Math.sin(d.a) * d.ry, dir = -Math.sin(d.a) < 0 ? 1 : -1, s = d.baby ? .6 : 1;
+    const X = cx + 10 + Math.cos(d.a) * d.rx, Y = cy + Math.sin(d.a) * d.ry, dir = -Math.sin(d.a) > 0 ? 1 : -1, s = d.baby ? .6 : 1;
     x.strokeStyle = 'rgba(230,250,255,.4)'; x.beginPath(); x.moveTo(X - dir * 3, Y + 1); x.lineTo(X - dir * 10, Y - 2); x.moveTo(X - dir * 3, Y + 2); x.lineTo(X - dir * 10, Y + 5); x.stroke();
     const bob = Math.sin(t0 * 2 + d.ph) > 0 ? 0 : 1, Xr = Math.round(X), Yr = Math.round(Y) + bob;
     x.save(); x.translate(Xr, 0); x.scale(dir, 1);
