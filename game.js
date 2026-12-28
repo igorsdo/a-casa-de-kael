@@ -3358,7 +3358,7 @@ Object.assign(ENEMY, {
   cabrito: { nome: 'Cabrito de Rocha', pv: 52, atq: 13, mag: 2, def: 7, vel: 7, exp: 28, dist: 26 },
   aguia: { nome: 'Águia do Vento', pv: 40, atq: 10, mag: 12, def: 5, vel: 9, exp: 32, eva: .14, dist: 28 },
   gelo: { nome: 'Golem de Gelo', pv: 68, atq: 15, mag: 6, def: 10, vel: 4, exp: 38, dist: 26 },
-  senhor: { nome: 'Senhor do Pico', pv: 1340, atq: 32, mag: 21, def: 11, vel: 6, exp: 600, nat: .85, alto: 82, largo: 36, dist: 56 },
+  senhor: { nome: 'Senhor do Pico', pv: 1700, atq: 42, mag: 29, def: 11, vel: 6, exp: 600, nat: .85, alto: 82, largo: 36, dist: 56 },
 });
 // Rota 2: Floresta da Névoa
 Object.assign(ENEMY, {
@@ -4148,6 +4148,10 @@ function desenhaEfx(x, f) {
 }
 function efxNoChao(list) { if (BT && IMG.efeitos) for (const f of BT.fx) { const e = f.t >= 0 && qualEfx(f); if (e && EFX[e[0]].chao) list.push({ y: f.y - EFX[e[0]].chao, f: () => desenhaEfx(g, f) }); } }
 function drawBattleFX(x) {
+  for (const u of BT.units) { if (u.ko || !u.est?.tonto) continue; // estrelinhas girando sobre quem está atordoado
+    const Y = u.y - (u.k === 'anciao' || u.k === 'senhor' ? 74 : u.k === 'guardiao' ? 60 : 44);
+    for (let i = 0; i < 3; i++) { const a = t0 * 4 + i * 2.094, X = u.x + Math.cos(a) * 11, yy = Y + Math.sin(a) * 3.5, r = 3 + Math.sin(a) * .6;
+      x.beginPath(); for (let j = 0; j < 10; j++) { const b = -1.571 + j * .628, d = j & 1 ? r * .45 : r; x[j ? 'lineTo' : 'moveTo'](X + Math.cos(b) * d, yy + Math.sin(b) * d); } x.closePath(); x.lineWidth = 1.5; x.strokeStyle = '#3a2408'; x.stroke(); x.fillStyle = '#ffe070'; x.fill(); } }
   if (!BT) return;
   // alvo escolhido
   if (BT.menu === 'alvo' && BT.tlist) { const t = BT.tlist[BT.sel]; if (t) { const yy = t.y - (t.side === 'e' ? t.m.alto || (t.k === 'fogo' ? 46 : 40) : 56) + Math.sin(t0 * 7) * 2; x.fillStyle = C.out; poly(x, [[t.x - 5, yy - 1], [t.x + 5, yy - 1], [t.x, yy + 6]]); x.fill(); x.fillStyle = t.side === 'e' ? '#ff8a5a' : '#8af07a'; poly(x, [[t.x - 4, yy], [t.x + 4, yy], [t.x, yy + 5]]); x.fill(); } }
@@ -4300,7 +4304,7 @@ function escudoErguido(x, X, Y, dir, s, dg) {
   if (!c) { const w = im.width, h = im.height, [o, y] = mk(w * 4, h * 4); y.imageSmoothingEnabled = true; y.drawImage(im, 0, 0, w * 4, h * 4); y.globalCompositeOperation = 'source-atop'; y.fillStyle = 'rgba(34,20,12,.72)'; y.fillRect(0, 0, w * 4, h * 4); DENTRO.set(im, c = o); }
   const h = 19, w = h * im.width / im.height; x.save(); x.imageSmoothingEnabled = true; x.translate(X + (dg ? 7 * dg : 5), Y - 21); x.scale(dg ? -dg : 1, 1); x.drawImage(c, -w / 2, -h / 2, w, h); x.restore();
 }
-function shieldEdge(x, cx, cy, s, h = 17) { const im = escudoArte(EQ.kael.escudo, 'l'); if (!im) return; const w = h * im.width / im.height; x.save(); x.translate(cx, cy); x.scale(s > 0 ? 1 : -1, 1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
+function shieldEdge(x, cx, cy, s, h = 17) { const im = escudoArte(EQ.kael.escudo, 'l'); if (!im) return; if (EQ.kael.escudo === 'escudocasca') h *= .76; const w = h * im.width / im.height; x.save(); x.translate(cx, cy); x.scale(s > 0 ? 1 : -1, 1); x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); }
 // ----- golpes do Kael com o corpo inteiro -----
 // O sprite parado é recortado (cabeça e tronco) e as pernas e os braços são desenhados por cima com joelho e cotovelo (IK),
 // então quadril, tronco, passada e espada se movem juntos. Uma linha de GOLPES por pose-chave:

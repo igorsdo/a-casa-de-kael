@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27u',
+    pt: ['Atordoamento visível e acertos', 'Estrelinhas giram sobre quem está atordoado.', 'O Senhor do Pico ficou mais forte.', 'Escudo de Casca no tamanho certo de lado, placa dos Campos traduzida e botões maiores na tela inicial do celular.'],
+    en: ['Visible stun and fixes', 'Little stars circle whoever is stunned.', 'The Lord of the Peak is stronger.', 'The Bark Shield has the right size from the side, the Fields sign is translated and the title buttons are bigger on phones.'],
+    es: ['Aturdimiento visible y ajustes', 'Unas estrellitas giran sobre quien está aturdido.', 'El Señor del Pico es más fuerte.', 'El Escudo de Corteza tiene el tamaño correcto de lado, el letrero está traducido y los botones del inicio son más grandes en el celular.'] },
   { d: '2026-12-27t',
     pt: ['Montanha mais natural', 'Os blocos de gelo soltos deram lugar a rochas nevadas.'],
     en: ['A more natural mountain', 'Loose ice blocks were replaced by snowy rocks.'],

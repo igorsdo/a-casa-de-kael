@@ -1,4 +1,6 @@
 {
+"CAMPOS DO":"CAMPOS DEL",
+"LESTE":"ESTE",
 "Pode atordoar.":"Puede aturdir.",
 "Pode deixar lento.":"Puede ralentizar.",
 "{0} brilhante":"{0} brillante",
@@ -586,7 +588,7 @@
 "Bram chama os ataques para si e leva só metade do dano. Recupera 2 PM.":"Bram atrae los ataques y recibe solo la mitad del daño. Recupera 2 PM.",
 "Kael ergue o escudo: metade do dano e 25% de chance de defletir. Recupera 2 PM.":"Kael levanta el escudo: mitad del daño y 25% de probabilidad de desviar. Recupera 2 PM.",
 "Leva só metade do dano até a próxima vez e recupera 2 PM.":"Recibe solo la mitad del daño hasta el próximo turno y recupera 2 PM.",
-"Automático":"Automático",
+"Automático":"Auto",
 "O grupo luta sozinho, com golpes simples. Contra inimigos fortes, pode perder.":"El grupo lucha solo, con golpes simples. Contra enemigos fuertes, puede perder.",
 "Fugir":"Huir",
 "Não dá para fugir do treino.":"No se puede huir del entrenamiento.",
