@@ -648,6 +648,20 @@ body.battle:not(.kb) #bhud:has(#bAct.lista button:nth-child(4)) #bMsg{bottom:146
 #bEn .en>span{display:flex;align-items:center;gap:6px;line-height:1.15}
 #bEn .en small,body.battle:not(.kb) #bEn small{margin-left:auto;padding:1px 5px;border-radius:3px;background:rgba(6,16,16,.55);font-size:8px;line-height:1.35;white-space:nowrap}
 #bEn .en .bar,body.battle:not(.kb) #bEn .en .bar{width:100%;height:4px}
+/* barras do quadro do grupo com a mesma espessura: 4px dão número inteiro de pixels em telas a 100%, 125% e 150% */
+#bParty .bar,body.battle:not(.kb) #bParty .bar{height:4px;margin-top:2px;border-radius:0;transform:translateZ(0)}
+#bParty .pr span{line-height:12px}
+/* batalha: o quadro dos inimigos tem largura fixa; a ordem e os avisos ficam sempre ao lado dele, com folga */
+:root{--enw:166px}body:not(.kb){--enw:176px}
+#bEn,body.battle:not(.kb) #bEn{box-sizing:border-box;width:var(--enw);min-width:0;max-width:var(--enw)}
+#bEn .en>span{white-space:nowrap}
+body.battle #bOrd,body.battle:not(.kb) #bOrd{left:max(50%,calc(var(--enw) + 148px + env(safe-area-inset-left)))}
+body.kb.battle #bMsg:not(.nivel){top:92px;left:max(50%,calc(var(--enw) + 182px))}
+/* quadros menores em janelas pequenas e margem segura nas bordas */
+#party,#bEn,#bOrd,#bParty,#bAct{zoom:max(var(--hz,1),.8)}
+body:not(.kb) :is(#party,#bEn,#bOrd,#bParty,#bAct){zoom:max(var(--hz,1),.88)}
+#party,#bEn,body.battle:not(.kb) #bEn{left:calc(12px + env(safe-area-inset-left));top:10px}
+body.kb.battle #bParty{right:calc(12px + env(safe-area-inset-right));bottom:12px}
 </style>
 </head>
 <body>

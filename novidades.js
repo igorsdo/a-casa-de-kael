@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27p',
+    pt: ['Batalha mais limpa', 'Os quadros ficaram menores, com margem nas bordas, e não se sobrepõem.', 'Ao atacar, aparecem só o dano e avisos como Fraco!, Errou e Resistiu.', 'Criaturas raras mudam só o musgo e o brilho. O Musguito Espinhento ganhou espinhos.'],
+    en: ['A cleaner battle', 'Panels are smaller, keep a margin from the edges and no longer overlap.', 'Attacks show only the damage and notes such as weak, miss and resisted.', 'Rare creatures change only their moss and glow. The Thorny Mossling now has thorns.'],
+    es: ['Batalla más limpia', 'Los cuadros son más pequeños, con margen en los bordes, y ya no se superponen.', 'Al atacar solo aparecen el daño y avisos como débil, fallo y resistió.', 'Las criaturas raras cambian solo el musgo y el brillo. El Musguito Espinoso ahora tiene espinas.'] },
   { d: '2026-12-27o',
     pt: ['Zoom durante o jogo', 'Aproxime e afaste a câmera com dois dedos no celular ou com a rodinha do mouse no computador.', 'Tortas deitadas no balcão e placas de nome no traço novo.', 'O quadro dos inimigos ficou mais organizado.'],
     en: ['Zoom while playing', 'Move the camera closer or farther with two fingers on a phone or the mouse wheel on a computer.', 'Pies lie on the counter and name signs have the new art.', 'The enemy panel is better organized.'],

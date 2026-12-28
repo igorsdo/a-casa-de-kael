@@ -3379,7 +3379,7 @@ const NV_ROTA = 4;
 // ----- raridade: parentes mais raros das criaturas de cada lugar. rar 1 = incomum, 2 = raro; os números multiplicam os da criatura comum -----
 // toque: [efeito, chance] ao ferir alguém. foge: vai embora depois de tantas vezes dele. cor: tinge o desenho e o retrato
 const PARENTES = {
-  musgo: { id: 'espinhento', nome: 'Musguito Espinhento', rar: 1, cor: '#9c4a80', pv: 1.2, atq: 1.1, exp: 1.6, toque: ['veneno', .5], cai: [['essencia', .6, 1, 1]] },
+  musgo: { id: 'espinhento', nome: 'Musguito Espinhento', rar: 1, cor: '#d09a2c', pv: 1.2, atq: 1.1, exp: 1.6, toque: ['veneno', .5], cai: [['essencia', .6, 1, 1]] },
   fogo: { id: 'rubro', nome: 'Fogo-rubro', rar: 1, cor: '#ff4818', pv: 1.15, mag: 1.12, exp: 1.6, toque: ['queima', .5], cai: [['essencia', 1, 1, 1]] },
   besouro: { id: 'dourado', nome: 'Besouro Dourado', rar: 2, cor: '#ffbe00', pv: .8, atq: .8, def: 1.7, exp: 3.5, foge: 3, cai: [['moeda', 1, 12, 20], ['metal', 1, 2, 3]] },
   raiz: { id: 'sombria', nome: 'Raiz Sombria', rar: 1, cor: '#8a3cd8', pv: 1.2, atq: 1.08, exp: 1.6, toque: ['veneno', .5], cai: [['seiva', .6, 1, 1]] },
@@ -3390,11 +3390,35 @@ const PARENTES = {
   gelo: { id: 'brasa', nome: 'Golem de Brasa', rar: 1, cor: '#ff5a18', pv: 1.1, exp: 1.6, fraco: 'raio', resiste: 'fogo', toque: ['queima', .5], cai: [['nucleo', .6, 1, 1]] },
 };
 const CHANCE_RAR = [0, .16, .07];
-function tinge(k, v) { // desenho do parente raro: a cor nova por cima da criatura comum, feita uma vez por luta
+function tinge(k, v) { // parente raro: muda só o musgo, a chama e o brilho (o que já é colorido); pedra, madeira e pelo ficam como são
   const n = `ini_${k}~${v.id}`, im = IMG['ini_' + k]; if (IMG[n] || !im) return IMG[n];
   const q = im.__S || 1, w = im.width, h = im.height, [c, x] = mk(Math.round(w * q), Math.round(h * q)); x.setTransform(q, 0, 0, q, 0, 0); x.drawImage(im, 0, 0, w, h);
-  x.globalCompositeOperation = 'color'; x.globalAlpha = .72; x.fillStyle = v.cor; x.fillRect(0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data, alvo = [1, 3, 5].map(i => parseInt(v.cor.substr(i, 2), 16)), lum = .3 * alvo[0] + .59 * alvo[1] + .11 * alvo[2];
+  for (let i = 0; i < a.length; i += 4) { const r = a[i], g0 = a[i + 1], b = a[i + 2], M = Math.max(r, g0, b), m = Math.min(r, g0, b); if (!a[i + 3] || !M) continue;
+    const sat = (M - m) / M, verde = g0 >= r * .95 && g0 > b * 1.12; // no Musguito, só o verde do musgo e dos olhos
+    const f = k === 'musgo' ? (verde ? clamp((sat - .3) * 5, 0, 1) : 0) : clamp((sat - .34) * 4, 0, 1); if (!f) continue;
+    const t = (.3 * r + .59 * g0 + .11 * b) / lum; for (let z = 0; z < 3; z++) { const novo = t <= 1 ? alvo[z] * t : alvo[z] + (255 - alvo[z]) * Math.min(1, t - 1); a[i + z] += (novo - a[i + z]) * f; } }
+  x.putImageData(d, 0, 0);
+  if (v.id === 'espinhento' && INI[k]) espinhos(x, a, c.width, INI[k][0] * q, INI[k][1] * q, q);
   INI[`${k}~${v.id}`] = INI[k]; return IMG[n] = emAlta(c, w, h, q);
+}
+function espinhos(x, a, L, fw, fh, q) { // espinhos brotando do contorno de cima e dos lados, quadro a quadro, para acompanharem o movimento
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.lineJoin = 'round';
+  const H = a.length / 4 / L, solido = (X, Y) => X >= 0 && Y >= 0 && X < L && Y < H && a[((Y | 0) * L + (X | 0)) * 4 + 3] > 140;
+  for (let oy = 0; oy + fh <= H + 1; oy += fh) for (let ox = 0; ox + fw <= L + 1; ox += fw) {
+    let x0 = fw, x1 = 0, y0 = fh, y1 = 0; for (let Y = 0; Y < fh; Y += 2) for (let X = 0; X < fw; X += 2) if (solido(ox + X, oy + Y)) { x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    if (x1 <= x0) continue;
+    const cx = ox + (x0 + x1) / 2, cy = oy + y0 + (y1 - y0) * .58, R0 = Math.max(x1 - x0, y1 - y0);
+    for (let g0 = 186; g0 <= 354; g0 += 28) { const t = g0 * Math.PI / 180, ux = Math.cos(t), uy = Math.sin(t); let k = R0; while (k > 0 && !solido(cx + ux * k, cy + uy * k)) k -= 1; if (k <= 0) continue;
+      const bx = cx + ux * (k - 1.5 * q), by = cy + uy * (k - 1.5 * q), l = (g0 % 56 > 27 ? 4.6 : 3.4) * q, e = 1.6 * q;
+      x.beginPath(); x.moveTo(bx - uy * e, by + ux * e); x.lineTo(bx + ux * l, by + uy * l); x.lineTo(bx + uy * e, by - ux * e); x.closePath(); x.fillStyle = '#8a6a34'; x.strokeStyle = '#2a1808'; x.lineWidth = .8 * q; x.stroke(); x.fill();
+      x.beginPath(); x.moveTo(bx + ux * l * .45, by + uy * l * .45); x.lineTo(bx + ux * l * .92, by + uy * l * .92); x.strokeStyle = '#f0dca0'; x.lineWidth = .9 * q; x.stroke(); } }
+  x.restore();
+}
+function poDoRaro(x, u, X, Y) { // poeira da cor do parente subindo em volta
+  x.save(); x.fillStyle = u.m.cor;
+  for (let i = 0; i < 9; i++) { const k = (t0 * .45 + i * .111) % 1, a = i * 2.4 + (u.ph || 0); x.globalAlpha = Math.sin(k * Math.PI) * .85 * (u.alpha ?? 1); x.beginPath(); x.arc(X + Math.cos(a) * (13 + i % 3 * 5) + Math.sin(t0 * 2 + i) * 2, Y - 3 - k * 34, i % 3 ? 1 : 1.6, 0, 7); x.fill(); }
+  x.restore();
 }
 function viraParente(e, k) { const v = PARENTES[k]; for (const a of ['pv', 'atq', 'mag', 'def', 'vel', 'exp']) if (v[a]) e[a] *= v[a]; e.pv = e.pvMax = Math.round(e.pv); e.exp = Math.round(e.exp); for (const a of ['nome', 'rar', 'cor', 'toque', 'foge', 'cai', 'fraco', 'resiste']) if (v[a]) e[a] = v[a]; e.esp = v.id; return e; }
 // quem está acima do Kael ensina mais; quem ficou muito para trás ensina menos
@@ -3543,16 +3567,16 @@ function calcDmg(a, d, kind, mult = 1) {
   return { v: Math.round(v), crit };
 }
 const baseCura = (u, f) => f + stt(u, 'mag') * 1.2;
-const danoMag = (u, t, f) => { const { v } = calcDmg(u, t, 'mag', f); applyDmg(t, v, false); const n = u.el ? 1 : t.m.nat || 1; if (n > 1 && v) BT.feitos.fraco = 1; if (n !== 1 && !t.ko && v) fxNum({ ...t, y: t.y + 13 }, n > 1 ? 'Fraco!' : 'Resistiu', n > 1 ? '#ffd860' : '#a8c0b8', ''); };
+const danoMag = (u, t, f) => { const { v } = calcDmg(u, t, 'mag', f); applyDmg(t, v, false); const n = u.el ? 1 : t.m.nat || 1; if (n > 1 && v) BT.feitos.fraco = 1; if (n !== 1 && !t.ko && v) fxNum({ ...t, y: t.y + 9 }, n > 1 ? 'Fraco!' : 'Resistiu', n > 1 ? '#ffd860' : '#a8c0b8', ''); };
 function applyDmg(t, v, crit, hitX) {
   if (t.ko) return; if (!v) { fxNum(t, 'Errou', '#c8d8e0', ''); return sfx('miss'); }
   if (t.side === 'p') v = Math.min(t.buf.def ? Math.max(1, Math.round(v * DEFESA)) : v, Math.ceil(t.m.pvMax * TETO));
   t.m.pv = Math.max(0, t.m.pv - v); t.flash = 1; t.shake = .25; if (t.side === 'p') vibra(crit ? 90 : 45);
   if (t.side === 'p' && (t.buf.guard || t.buf.def)) { t.recuo = 1; t.flash = .4; t.shake = .1; for (let i = 0; i < 8; i++) BT.fx.push({ k: 'spark', x: t.x - 11, y: t.y - 20, vx: -10 - Math.random() * 30, vy: (Math.random() - .5) * 40, t: 0, life: .35, c: '255,220,150' }); } // aparou: escorrega um pouco e solta faíscas
   fxNum(t, String(v), crit ? '#ffd860' : '#ffffff', crit ? 'Crítico!' : '');
-  if (t._marca) { fxNum({ ...t, y: t.y + 13 }, t._marca, t._marca === 'Fraco!' ? '#ffd860' : '#a8c0b8', ''); t._marca = ''; }
+  if (t._marca) { fxNum({ ...t, y: t.y + 9 }, t._marca, t._marca === 'Fraco!' ? '#ffd860' : '#a8c0b8', ''); t._marca = ''; }
   sfx(crit ? 'crit' : 'hit'); BT.shake = Math.max(BT.shake, crit ? .25 : .12);
-  if (t.m.pv <= 0) { t.ko = true; t.est = null; if (t.side === 'p') BT.feitos.caiu = 1; else fxNum({ ...t, y: t.y - 26 }, `+${t.m.exp} EXP`, '#ffe08a', ''); if (t.k === 'guardiao') { for (const e of alive('e')) { e.ko = true; e.dying = 1; } anima(t, 'mont', 1, .7); poeira(t.x, t.y); BT.shake = .5; sfx('quake'); } if (t.side === 'e') { t.dying = 1; sfx('ko'); for (let i = 0; i < 22; i++) BT.fx.push({ k: 'dust', x: t.x + (Math.random() - .5) * 18, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - .5) * 30, vy: -10 - Math.random() * 30, t: 0, life: .9, c: t.k === 'fogo' ? '150,240,230' : '120,160,90' }); } else bMsgFlash(t.nome + ' desmaiou!'); }
+  if (t.m.pv <= 0) { t.ko = true; t.est = null; if (t.side === 'p') BT.feitos.caiu = 1; if (t.k === 'guardiao') { for (const e of alive('e')) { e.ko = true; e.dying = 1; } anima(t, 'mont', 1, .7); poeira(t.x, t.y); BT.shake = .5; sfx('quake'); } if (t.side === 'e') { t.dying = 1; sfx('ko'); for (let i = 0; i < 22; i++) BT.fx.push({ k: 'dust', x: t.x + (Math.random() - .5) * 18, y: t.y - 10 - Math.random() * 16, vx: (Math.random() - .5) * 30, vy: -10 - Math.random() * 30, t: 0, life: .9, c: t.k === 'fogo' ? '150,240,230' : '120,160,90' }); } else bMsgFlash(t.nome + ' desmaiou!'); }
   if (t.side === 'p') syncHero(); renderBattleHUD();
 }
 function heal(t, v) { t.m.pv = Math.min(t.m.pvMax, t.m.pv + v); fxNum(t, '+' + v, '#8af07a', ''); sfx('heal'); for (let i = 0; i < 14; i++) BT.fx.push({ k: 'spark', x: t.x + (Math.random() - .5) * 16, y: t.y - Math.random() * 10, vx: 0, vy: -16 - Math.random() * 18, t: -Math.random() * .4, life: 1, c: '150,255,140' }); if (t.side === 'p') syncHero(); renderBattleHUD(); }
@@ -3580,7 +3604,7 @@ async function meleeAttack(u, t, mult, after, combo, fim) { // fim: usa o salto 
         const ok = BT.comboWin.ok; BT.comboWin = null; if (!ok) break;
         u.lunge = 1; u.step = h; u._lt = null; await bwait(SW(u.id, h).dur * SW(u.id, h).hit); if (h === 2) { impacto(u.x - PONTA.side[0], u.y, 'side', true); BT.shake = bram ? .5 : .35; sfx('slam'); }
         slash(t, h === 2 ? '255,220,120' : '255,255,255', h === 2); const r = calcDmg(u, t, 'fis', add[h] * mult); applyDmg(t, r.v, r.crit);
-        fxCombo(t, h + 1); await bwait(.12);
+        await bwait(.12);
       }
     }
   }
@@ -3991,6 +4015,7 @@ function drawEnemy(x, u, icon) {
   if (!icon) soft(x, X, u.y + 1, u.k === 'anciao' || u.k === 'senhor' ? 44 : u.k === 'lobo' || u.k === 'gelo' || u.k === 'cabrito' ? 22 : voa ? 9 : u.k === 'besouro' ? 19 : 14, voa ? 2.5 : 3, voa ? .35 : .55);
   const passo = t0 * 3 + (u.ph || 0); let row = 0, col = (passo | 0) % 4;
   if (!u.lunge) u._bote = null;
+  if (!icon && u.m?.esp && !u.dying) poDoRaro(x, u, X, Math.round(u.y));
   if (u.dying) { row = 3; col = Math.min(3, (u.queda / .2) | 0); }
   else if (u.flash > 0) { row = 2; col = Math.min(3, ((1 - u.flash) * 4) | 0); }
   else if (u.lunge) { u._bote ??= t0; row = 1; col = t0 - u._bote < .07 ? 1 : 2; }
@@ -4127,7 +4152,7 @@ function drawBattleFX(x) {
     const k = clamp(f.t / f.life, 0, 1); if (f.t < 0) continue;
     const arte = qualEfx(f); if (arte) { if (!EFX[arte[0]].chao) desenhaEfx(x, f); continue; }
     if (f.k === 'orb' && IMG.efeitos) { const dx = f.x1 - f.x0, dy = f.y1 - f.y0; quadroEfx(x, 'chama', k < .3 ? 0 : 1, f.x0 + dx * k, f.y0 + dy * k - Math.sin(Math.PI * k) * 12, 46, { flip: dx < 0, gira: Math.atan2(dy, Math.abs(dx)) * (dx < 0 ? -1 : 1) }); continue; }
-    if (f.k === 'num') { const yy = f.y - 14 * Math.min(1, k * 3) + (k > .3 ? 0 : 0); x.globalAlpha = k > .75 ? (1 - k) * 4 : 1; x.font = 'bold 11px "Pixelify Sans"'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = '#1a0e06'; x.strokeText(f.txt, f.x, yy); x.fillStyle = f.col; x.fillText(f.txt, f.x, yy); if (f.sub) { x.font = '7px "Pixelify Sans"'; x.strokeText(f.sub, f.x, yy + 8); x.fillStyle = '#ffb040'; x.fillText(f.sub, f.x, yy + 8); } x.globalAlpha = 1; }
+    if (f.k === 'num') { const yy = f.y - 14 * Math.min(1, k * 3) + (k > .3 ? 0 : 0); x.globalAlpha = k > .75 ? (1 - k) * 4 : 1; x.font = `bold ${/^\d/.test(f.txt) || f.txt[0] === '+' ? 8 : 7}px "Pixelify Sans"`; x.textAlign = 'center'; x.lineWidth = 2; x.strokeStyle = '#1a0e06'; x.strokeText(f.txt, f.x, yy); x.fillStyle = f.col; x.fillText(f.txt, f.x, yy); if (f.sub) { x.font = '6px "Pixelify Sans"'; x.strokeText(f.sub, f.x, yy + 6); x.fillStyle = '#ffb040'; x.fillText(f.sub, f.x, yy + 6); } x.globalAlpha = 1; }
     else if (f.k === 'slash') { x.globalCompositeOperation = 'lighter'; x.strokeStyle = `rgba(${f.col},${1 - k})`; x.lineWidth = f.big ? 4 : 2.5; x.beginPath(); const a0 = f.dir > 0 ? -2.4 : -.7; x.arc(f.x, f.y, f.big ? 16 : 12, a0, a0 + f.dir * 2.2 * Math.min(1, k * 2.5), f.dir < 0); x.stroke(); x.globalCompositeOperation = 'source-over'; }
     else if (f.k === 'raiz') { const n = 11; for (let i = 0; i < n; i++) { const q = i / n, a = clamp((k * 1.9 - q) * 5, 0, 1) * clamp((1 - k) * 4, 0, 1); if (a <= 0) continue; const X = f.x0 + (f.x1 - f.x0) * q, Y = f.y0 + (f.y1 - f.y0) * q + Math.sin(i * 2.1) * 2, hh = (4 + i % 3 * 2) * a; ell(x, X, Y + 1, 4, 1.4, 'rgba(50,34,16,.5)'); x.fillStyle = '#2e5a1e'; poly(x, [[X - 2, Y + 1], [X + 2, Y + 1], [X - 2, Y - hh]]); x.fill(); R(x, '#7ac040', X - 1, Y - hh * .5, 1, hh * .5); } }
     else if (f.k === 'rugido') { const u = f.u; x.lineWidth = 2; for (let i = 0; i < 4; i++) { const q = k * 1.4 - i * .14; if (q <= 0 || q >= 1) continue; x.strokeStyle = `rgba(255,190,100,${.8 * (1 - q)})`; x.beginPath(); x.arc(u.x - 6, u.y - 30, 6 + q * 62, Math.PI * .78, Math.PI * 1.22); x.stroke(); } }
@@ -5135,12 +5160,14 @@ function buildMata() {
   }
   for (const [n, X, Y, s] of fundo) { sombra(X, Y, 44); cen(x, n, X, Y, CEN[n].width * s, CEN[n].height * s); }
   // pontos da história
-  const peca = (n, X, Y, sw, sh, s = 1) => { sombra(X, Y, CEN[n].width * s * .6); poe(n, X, Y, s); if (sw) solid.push([X - sw / 2, Y - sh, sw, sh]); };
+  const chao = (n, X, Y, s) => { const w = CEN[n].width * s; mancha(x, 'terra', 90, X, Y - 2, w * .7 + 4, w * .26 + 4, .55); // a terra em volta e o capim prendem a peça ao chão
+    for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = .55 + r() * .3; cen(x, i % 3 ? 'd_capim' : 'd_pedras', X + Math.cos(a) * w * d, Y + 1 + Math.sin(a) * w * d * .34, 9, 6); } };
+  const peca = (n, X, Y, sw, sh, s = 1) => { chao(n, X, Y, s); sombra(X, Y, CEN[n].width * s * .6); poe(n, X, Y, s); if (sw) solid.push([X - sw / 2, Y - sh, sw, sh]); };
   peca('f_arco', 550, 96, 0, 0); solid.push([498, 72, 22, 26], [580, 72, 22, 26]);
   peca('f_oca', 176, 462, 40, 16); peca('f_caido', 260, 512, 68, 16); peca('f_altar', 878, 316, 54, 18);
   peca('f_lanterna', 830, 300, 14, 8); peca('f_lanterna', 926, 352, 14, 8); peca('f_coluna', 772, 214, 18, 10);
   peca('f_cervo', 262, 792, 34, 12); peca('f_runa', 322, 848, 24, 10); peca('f_coluna', 232, 838, 18, 10, .85);
-  peca('f_raizes', 640, 610, 0, 0, .7); peca('f_cipos', 700, 648, 0, 0, .75);
+  peca('f_samambaia', 652, 596, 0, 0, 1.4); peca('f_toco', 690, 618, 18, 8); peca('f_samambaia', 718, 604, 0, 0, 1.1); // moita no lugar das raízes e cipós soltos
   solid.push([790, 214, 22, 10], [492, 322, 26, 10]);
   props.push({ y: 224, b: [786, 190, 32, 40], a: c => { soft(c, 802, 224, 16, 4, .55); cen(c, flags.bauMata ? 'bau_musgo_aberto' : 'bau_musgo', 802, 226); } });
   props.push({ y: 332, b: [484, 290, 44, 50], a: c => { soft(c, 505, 331, 18, 5, .45); cen(c, 'fogueira', 505, 334); } });
@@ -5348,7 +5375,8 @@ function buildMonte() {
   for (const [n, X, Y, s, tapa] of perto) { sombra(X, Y, tapa ? 22 : 44); poe(n, X, Y, s); }
   const piso = ([, , Y]) => Y < ENCOSTA.y, pinta = ([n, X, Y, s]) => { sombra(X, Y, 42); cen(x, n, X, Y, CEN[n].width * s, CEN[n].height * s); };
   fundo.filter(piso).forEach(pinta); paintEncosta(x, bola); paintMacico(x, bola); fundo.filter(f => !piso(f)).forEach(pinta);
-  const peca = (n, X, Y, sw, sh, s = 1) => { sombra(X, Y, CEN[n].width * s * .55); poe(n, X, Y, s); if (sw) solid.push([X - sw / 2, Y - sh, sw, sh]); };
+  const chao = (n, X, Y, s) => { const w = CEN[n].width * s; for (let i = 0; i < 8; i++) { const a = r() * 6.28, d = .5 + r() * .3; cen(x, 'm_pedras', X + Math.cos(a) * w * d, Y + 2 + Math.sin(a) * w * d * .32, 10, 6); } }; // cascalho em volta da base
+  const peca = (n, X, Y, sw, sh, s = 1) => { chao(n, X, Y, s); sombra(X, Y, CEN[n].width * s * .55); poe(n, X, Y, s); if (sw) solid.push([X - sw / 2, Y - sh, sw, sh]); };
   solid.push([0, ENCOSTA.y - 4, MACICO.quina, MACICO.y - ENCOSTA.y + 4], [MACICO.quina, ENCOSTA.y - 4, MACICO.x - MACICO.quina + 42, MACICO.fundo - ENCOSTA.y + 4]);
   peca('m_cabana', 1040, 660, 76, 24); peca('m_runa', 236, 472, 24, 10);
   peca('m_marco', 250, 872, 16, 8); peca('m_marco', 424, 540, 16, 8); peca('m_marco', 742, 262, 16, 8);
@@ -5681,6 +5709,7 @@ addEventListener('touchstart', e => {
 addEventListener('touchmove', e => { if (pinca && e.touches.length === 2) mudaZoom(pinca.z * doisDedos(e.touches) / pinca.d); }, { passive: true, capture: true });
 for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { if (e.touches.length < 2) pinca = null; }, { passive: true, capture: true });
 function resize() { // tela cheia sem barras: a resolução interna segue o formato da tela
+  document.documentElement.style.setProperty('--hz', Math.min(1, innerWidth / 1000, innerHeight / 600).toFixed(3)); // quadros menores em janelas pequenas
   lutaLonge = !!BT && !document.body.classList.contains('kb'); // batalha no toque: câmera mais afastada
   const asp = innerWidth / innerHeight, out = room && room.outdoor, base = out ? (lutaLonge ? 390 : 312) : RH;
   if (out) { H = base; W = Math.round(H * asp); if (W < 420) { W = 420; H = Math.round(W / asp); } }
