@@ -33,12 +33,12 @@
     // 1: versão nova baixada; 2: grande demais para dados móveis; 3: precisa de outro APK (valores de Atualiza.java)
     window.appAtualiza = r => {
       const m = modo();
-      if (!m || $i('card')?.classList.contains('carregando')) return 'espera';
+      if (!m || $i('card')?.classList.contains('carregando') || /\b(battle|talk)\b/.test(document.body.className)) return 'espera'; // não cobre a luta nem a conversa
       if (r === 1 && m === 'title' && !saves()) { escreve('Atualização pronta. Reabrindo o jogo...', 1); return 'recarrega'; }
       some();
       const d = document.createElement('div');
       d.textContent = { 1: 'Versão nova pronta: entra quando você abrir o jogo de novo.', 2: 'Há uma versão nova. Ela baixa quando você estiver no Wi-Fi.', 3: 'Há uma versão nova que precisa de outro APK.' }[r];
-      d.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;pointer-events:none;padding:6px 12px;border:1px solid #C07A3E;border-radius:6px;background:rgba(20,38,38,.92);color:#EFE3C8;font:700 13px Nunito,sans-serif';
+      d.style.cssText = 'position:fixed;left:50%;' + (m === 'title' ? 'top' : 'bottom') + ':10px;transform:translateX(-50%);z-index:9999;pointer-events:none;padding:6px 12px;border:1px solid #C07A3E;border-radius:6px;background:rgba(20,38,38,.92);color:#EFE3C8;font:700 13px Nunito,sans-serif';
       document.body.append(d); setTimeout(() => d.remove(), 6000);
       return 'ok';
     };

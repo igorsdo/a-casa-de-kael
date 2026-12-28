@@ -2,10 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
-  { d: '2026-12-27i',
-    pt: ['Toque mais preciso', 'Abrir as Configurações pela pausa não muda mais uma opção sem querer.', 'O tutorial da espada agora indica o botão certo.', 'Botões do topo e o X das janelas ficaram maiores no toque.', 'O volume padrão da música agora é 70%.'],
-    en: ['Better touch controls', 'Opening Settings from pause no longer changes an option by accident.', 'The sword tutorial now points to the right button.', 'The top buttons and the window close button are bigger on touch screens.', 'The default music volume is now 70%.'],
-    es: ['Toque más preciso', 'Abrir los Ajustes desde la pausa ya no cambia una opción sin querer.', 'El tutorial de la espada ahora indica el botón correcto.', 'Los botones de arriba y la X de las ventanas son más grandes al tocar.', 'El volumen predeterminado de la música ahora es 70%.'] },
+  { d: '2026-12-27j',
+    pt: ['Toque mais preciso', 'Abrir as Configurações pela pausa não muda mais uma opção sem querer.', 'O tutorial da espada agora indica o botão certo.', 'Botões do topo e o X das janelas ficaram maiores no toque.', 'O volume padrão da música agora é 70%.', 'Na batalha, a lista de golpes ficou menor e no centro, em duas linhas.', 'O aviso de versão nova não cobre mais os botões do alto.'],
+    en: ['Better touch controls', 'Opening Settings from pause no longer changes an option by accident.', 'The sword tutorial now points to the right button.', 'The top buttons and the window close button are bigger on touch screens.', 'The default music volume is now 70%.', 'In battle, the move list is smaller and centered, in two rows.', 'The new version notice no longer covers the top buttons.'],
+    es: ['Toque más preciso', 'Abrir los Ajustes desde la pausa ya no cambia una opción sin querer.', 'El tutorial de la espada ahora indica el botón correcto.', 'Los botones de arriba y la X de las ventanas son más grandes al tocar.', 'El volumen predeterminado de la música ahora es 70%.', 'En batalla, la lista de golpes es más pequeña y centrada, en dos filas.', 'El aviso de versión nueva ya no tapa los botones de arriba.'] },
   { d: '2026-12-27h',
     pt: ['Desenhos novos para os itens', 'Os equipamentos das missões e os consumíveis ganharam desenhos próprios.', 'As coisas que você procura para os moradores agora aparecem com o desenho delas.', 'O Escudo de Casca ficou mais fiel visto de lado e por dentro.'],
     en: ['New item art', 'Quest gear and consumables now have their own artwork.', 'The things you search for on behalf of villagers now show their own picture.', 'The Bark Shield looks truer from the side and from behind.'],
