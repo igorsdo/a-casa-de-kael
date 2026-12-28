@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27n',
+    pt: ['Zoom durante o jogo', 'Aproxime e afaste a câmera com dois dedos no celular ou com a rodinha do mouse no computador.', 'Tortas deitadas no balcão e placas de nome no traço novo.'],
+    en: ['Zoom while playing', 'Move the camera closer or farther with two fingers on a phone or the mouse wheel on a computer.', 'Pies lie on the counter and name signs have the new art.'],
+    es: ['Zoom durante el juego', 'Acerca y aleja la cámara con dos dedos en el celular o con la rueda del ratón en la computadora.', 'Las tartas reposan en el mostrador y los letreros tienen el nuevo dibujo.'] },
   { d: '2026-12-27m',
     pt: ['Mapa mais fácil de ler', 'A vila aparece com casas, árvores e o nome de cada lugar.', 'Vila de Aurélia e Campos do Leste agora têm mapas separados.'],
     en: ['An easier map', 'The village shows its houses, trees and the name of each place.', 'Aurélia Village and the East Fields now have separate maps.'],

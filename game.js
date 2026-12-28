@@ -2013,11 +2013,22 @@ function drawTree(x, t) {
 function fonteArte(x) { soft(x, FX + 6, FY + 16, 46, 14, .55); cen(x, 'fonte', FX, FY + 24); } // água parada: só o som (Igor, 25/12)
 const BANCAS = { fruta: 'banca_vermelha', flores: 'banca_rosa', mascara: 'banca_azul', tortas: 'banca_roxa', cidra: 'banca_verde' };
 // [desenho, largura, altura, posições]: cabe entre a borda do toldo e a quina do balcão; a torta é achatada para deitar no tampo
-const MERCADORIA = { flores: ['d_ban_flores', 24, 21, [-12, 12]], mascara: ['d_ban_mascaras', 42, 21, [0]], tortas: ['d_ban_tortas', 42, 18, [0]], cidra: ['d_ban_canecas', 25, 18, [-1]] };
+const MERCADORIA = { flores: ['d_ban_flores', 24, 21, [-12, 12]], mascara: ['d_ban_mascaras', 42, 21, [0]], cidra: ['d_ban_canecas', 25, 18, [-1]] };
+let TORTAS = null; // três tortas recortadas do desenho (sem o pano, que ficava em pé e tapava a vendedora)
+function tortasNoBalcao(x, cx, base) {
+  const im = CEN.d_ban_tortas; if (!im) return;
+  TORTAS ||= [[221, 140, 128, 80, 172, 142, 78], [502, 68, 122, 65, 105, 138, 75], [448, 265, 133, 72, 310, 147, 78]].map(([tx, ty, rx, ry, py, prx, pry]) => {
+    const fx = im.width / 736, fy = im.height / 464, x0 = tx - prx, y0 = ty - ry, w = prx * 2, h = py + pry - y0, [c, q] = mk(w / 2, h / 2);
+    q.imageSmoothingEnabled = true; q.scale(.5, .5); q.translate(-x0, -y0); q.beginPath(); q.ellipse(tx, ty, rx, ry, 0, 0, 7); q.ellipse(tx, py, prx, pry, 0, 0, 7); q.clip();
+    q.drawImage(im, x0 * fx, y0 * fy, w * fx, h * fy, x0, y0, w, h); return c; });
+  x.imageSmoothingEnabled = true;
+  TORTAS.forEach((c, i) => { const w = 13, h = w * c.height / c.width * .82, X = cx + (i - 1) * 14, Y = base + (i === 1 ? 1 : 0); soft(x, X + 1, Y - 1, 8, 2.5, .6); x.drawImage(c, X - w / 2, Y - h, w, h); });
+}
 function bancaArte(x, t) {
   const cx = t.a + t.w / 2, tampo = t.b - 9;
   soft(x, cx + 6, t.b + 21, 40, 8, .55); cen(x, BANCAS[t.kind], cx, t.b + 23);
   const m = MERCADORIA[t.kind]; // mercadoria apoiada no balcão, com sombra (a banca de frutas já vem cheia)
+  if (t.kind === 'tortas') tortasNoBalcao(x, cx, tampo + 5);
   if (m) for (const dx of m[3]) { soft(x, cx + dx + 2, tampo + 5, m[1] * .52, 3, .55); cen(x, m[0], cx + dx, tampo + 6, m[1], m[2]); }
 }
 
@@ -2363,12 +2374,21 @@ function fallenLog(x, a, gy, r) { // carvalho caído no Caminho da Serra: raíze
   galho(a + 150, gy - 14, a + 188, gy - 2, 5); tufo(a + 188, gy - 5, 10, 9);
   for (const [dx, dy] of [[44, -1], [50, 2], [112, 0]]) { R(x, '#e8dcc0', a + dx, gy + dy - 4, 2, 5); ell(x, a + dx + 1, gy + dy - 4, 4, 2.6, C.out); ell(x, a + dx + 1, gy + dy - 4.4, 3.2, 1.9, '#c0502c'); }
 }
+const TABUAS = {}; // tábua recortada da placa das rotas (mesmo traço), endireitada e esticada na medida do nome
+function tabuaArte(w) {
+  const im = CEN.d_placa2; if (!im) return null;
+  return TABUAS[w] ||= (() => { const L = Math.round(w * 48 / 13), [c, q] = mk(L, 48), k = im.width / 192; q.imageSmoothingEnabled = true;
+    const fatia = (sx, sw, dx, esp) => { q.save(); q.beginPath(); q.rect(dx, 0, sw, 48); q.clip(); if (esp) { q.translate(2 * dx + sw, 0); q.scale(-1, 1); } q.transform(1, .1264, 0, 1, dx - sx, -39.7); q.drawImage(im, (sx - 2) * k, 0, (sw + 4) * k, im.height, sx - 2, 0, sw + 4, 240); q.restore(); };
+    for (let dx = 10; dx < L - 10; dx += 44) fatia(112, Math.min(44, L - 10 - dx), dx);
+    fatia(27, 10, 0); fatia(27, 10, L - 10, 1); return c; })();
+}
 function tabuaNome(x, cx, y0, nome, w) { // tábua pendurada com o nome no centro exato
-  R(x, C.out, cx - w / 2 - 1, y0 - 1, w + 2, 14); vg(x, cx - w / 2, y0, w, 12, ['#7a4a26', '#4a2a14']); R(x, 'rgba(255,220,170,.3)', cx - w / 2, y0, w, 1);
-  for (const sx of [3 - w / 2, w / 2 - 5]) { px(x, cx + sx, y0 + 2, '#c8a050'); px(x, cx + sx, y0 + 9, '#c8a050'); }
+  const c = tabuaArte(w);
+  if (c) { x.save(); x.imageSmoothingEnabled = true; x.drawImage(c, cx - w / 2, y0 - 1, w, 14); x.restore(); }
+  for (const sx of [3.5 - w / 2, w / 2 - 3.5]) { ell(x, cx + sx, y0 + 6, 1.4, 1.4, C.out); ell(x, cx + sx - .2, y0 + 5.8, .8, .8, '#d8d0c0'); }
   x.font = '600 9px "Pixelify Sans", monospace'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   const base = y0 + (12 + x.measureText('H').actualBoundingBoxAscent) / 2;
-  x.fillStyle = '#1a0c04'; x.fillText(nome, cx + .5, base + .8); x.fillStyle = DN.d > .3 ? '#ffd870' : '#f0c060'; x.fillText(nome, cx, base); x.textAlign = 'left';
+  x.fillStyle = '#2a1206'; x.fillText(nome, cx + .6, base + .7); x.fillStyle = DN.d > .3 ? '#ffe49a' : '#fff0c8'; x.fillText(nome, cx, base); x.textAlign = 'left';
   if (DN.d > .3) glowW(x, cx, y0 + 6, 30, '255,200,110', .18 * DN.d);
 }
 function tavernBoard(x, o) { // letreiro da Eden Beer sobre a porta
@@ -5645,6 +5665,21 @@ function mede(ts) { // celular: se ficar abaixo de 50 quadros por segundo, desen
 let escMax = ESC_SPR; // cai para 2 se o computador não der conta do triplo
 { let n = 0, t = performance.now(); const medir = () => { n++; const d = performance.now() - t; if (d > 4000) { if (!document.hidden && d < 6000 && n / d < .040) { if (escMax > 2) { escMax = 2; resize(); } else ficouLento(); } n = 0; t = performance.now(); } requestAnimationFrame(medir); }; requestAnimationFrame(medir); }
 let lutaLonge = false;
+let ZOOM = 1, zoomPede = 0, pinca = null, toque1 = 0; try { ZOOM = clamp(+localStorage.getItem('kael_zoom') || 1, .8, 1.6); } catch (e) {}
+function mudaZoom(z) { // guarda a escolha e redesenha no máximo uma vez por quadro
+  z = clamp(z, .8, 1.6); if (Math.abs(z - 1) < .04) z = 1; if (z === ZOOM) return; ZOOM = z; try { localStorage.setItem('kael_zoom', z.toFixed(2)); } catch (e) {}
+  zoomPede ||= requestAnimationFrame(() => { zoomPede = 0; resize(); });
+}
+addEventListener('wheel', e => { if (mode !== 'play' && mode !== 'dlg') return; e.preventDefault(); if (e.deltaY) mudaZoom(ZOOM * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+const doisDedos = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+addEventListener('touchstart', e => {
+  const t = e.touches; if (t.length === 1) toque1 = e.timeStamp;
+  // pinça: os dois dedos chegam quase juntos e fora dos botões (quem anda e aperta um botão não dá zoom)
+  if (t.length !== 2 || mode !== 'play' || e.timeStamp - toque1 > 350 || [...t].some(q => q.target.closest?.('button,.pan,#bA,#bB,#bX,#bY,#bRun,#bMapa,#bPause,#bInv'))) return;
+  pinca = { d: Math.max(1, doisDedos(t)), z: ZOOM }; sid = null; stick = { x: 0, y: 0 }; kn.style.transform = ''; st.classList.remove('act');
+}, { passive: true, capture: true });
+addEventListener('touchmove', e => { if (pinca && e.touches.length === 2) mudaZoom(pinca.z * doisDedos(e.touches) / pinca.d); }, { passive: true, capture: true });
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { if (e.touches.length < 2) pinca = null; }, { passive: true, capture: true });
 function resize() { // tela cheia sem barras: a resolução interna segue o formato da tela
   lutaLonge = !!BT && !document.body.classList.contains('kb'); // batalha no toque: câmera mais afastada
   const asp = innerWidth / innerHeight, out = room && room.outdoor, base = out ? (lutaLonge ? 390 : 312) : RH;
@@ -5652,6 +5687,8 @@ function resize() { // tela cheia sem barras: a resolução interna segue o form
   else if (asp >= RW / RH) { W = RW; H = Math.round(RW / asp); } else { H = RH; W = Math.round(RH * asp); }
   // em tela cheia no computador (botão ou F11) a câmera se afasta, para os personagens não aparecerem tão ampliados (Igor, 24/12)
   if (!matchMedia('(pointer: coarse)').matches && (isFull() || innerHeight >= screen.height * .97)) { W = Math.round(W * 1.3); H = Math.round(H * 1.3); }
+  if (!BT && ZOOM !== 1) { // zoom do jogador (pinça ou rodinha); na batalha a câmera é a da luta. Na rua nunca passa do tamanho do mapa
+    const z = out ? Math.max(ZOOM, W / room.w, H / room.h) : ZOOM; W = Math.round(W / z); H = Math.round(H / z); }
   const esc = CONF.res !== 'auto' ? CONF.res : LEVE ? NITIDEZ[nitido] : clamp(Math.round(innerWidth * (devicePixelRatio || 1) / W), 2, escMax); // telas pequenas não precisam do triplo
   if (cv.width !== Math.round(W * esc) || cv.height !== Math.round(H * esc)) { cv.width = Math.round(W * esc); cv.height = Math.round(H * esc); g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.setTransform(esc, 0, 0, esc, 0, 0); cv.style.imageRendering = 'auto'; }
   const s = innerWidth / W, w = $('wrap');
