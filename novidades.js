@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27r',
+    pt: ['Atordoamento e outros estados', 'Alguns golpes podem atordoar ou deixar o inimigo lento.', 'Cada criatura pode deixar um efeito da sua natureza no grupo. Defender evita os efeitos.'],
+    en: ['Stun and other effects', 'Some moves can stun or slow enemies.', 'Each creature can leave an effect of its nature on the party. Defending avoids them.'],
+    es: ['Aturdimiento y otros estados', 'Algunos golpes pueden aturdir o ralentizar al enemigo.', 'Cada criatura puede dejar en el grupo un efecto de su naturaleza. Defender los evita.'] },
   { d: '2026-12-27q',
     pt: ['Batalha mais limpa', 'Os quadros ficaram menores, com margem nas bordas, e não se sobrepõem.', 'Ao atacar, aparecem só o dano e avisos como Fraco!, Errou e Resistiu.', 'Criaturas raras mudam só o musgo e o brilho. O Musguito Espinhento ganhou espinhos.', 'O quadro do herói ficou alinhado e o quadro do grupo, sem a coluna Vez.'],
     en: ['A cleaner battle', 'Panels are smaller, keep a margin from the edges and no longer overlap.', 'Attacks show only the damage and notes such as weak, miss and resisted.', 'Rare creatures change only their moss and glow. The Thorny Mossling now has thorns.', 'The hero panel is aligned and the party panel no longer has the turn column.'],

@@ -3369,6 +3369,8 @@ Object.assign(ENEMY, {
 // inimigos acompanham o grupo até o nível máximo da rota; depois disso, o grupo passa a ser mais forte que o lugar
 for (const [k, fraco] of Object.entries({ musgo: 'fogo', guardiao: 'fogo', besouro: 'raio', fogo: 'luz', raiz: 'luz', lobo: 'luz', anciao: 'luz', coruja: 'fogo', cabrito: 'raio', aguia: 'raio', senhor: 'raio', gelo: 'fogo' })) ENEMY[k] && (ENEMY[k].fraco = fraco);
 ENEMY.fogo.resiste = 'fogo';
+// cada criatura deixa o efeito da sua natureza ao ferir (chance baixa): musgo prende, casca e chifre atordoam, asas e olhos cegam
+for (const [k, t] of Object.entries({ musgo: ['lento', .1], besouro: ['tonto', .1], coruja: ['cego', .15], cabrito: ['tonto', .12], aguia: ['cego', .12], guardiao: ['lento', .15], anciao: ['cego', .15], senhor: ['tonto', .1] })) ENEMY[k].toque = t;
 Object.assign(ENEMY.fogo, { toque: ['queima', .15] }); Object.assign(ENEMY.raiz, { toque: ['veneno', .18] }); Object.assign(ENEMY.gelo, { toque: ['lento', .25] }); Object.assign(ENEMY.lobo, { toque: ['lento', .12] });
 for (const k of ['raiz', 'coruja', 'lobo', 'anciao', 'cabrito', 'aguia', 'gelo', 'senhor']) ENEMY[k].casca = 1;
 for (const k of ['fogo', 'coruja', 'aguia']) ENEMY[k].voa = 1;
@@ -3526,7 +3528,7 @@ function nextTurn() {
   BT.actor = u;
   delete u.buf.def; if (u.buf.guardN > 1) u.buf.guardN--; else { delete u.buf.guard; delete u.buf.guardN; delete u.buf.provoca; }
   renderBattleHUD();
-  const ef = passaEstados(u); if (ef.length) { const vez = BT.vez; BT.state = 'anim'; renderMenu(); return mostraEstados(u, ef).then(() => { if (!BT || BT.vez !== vez) return; if (u.ko || ef.includes('tonto')) nextTurn(); else comecaVez(u); }).catch(e => { anotaErro('estado', e); destrava(vez); }); }
+  const ef = passaEstados(u); u.firme = ef.includes('tonto'); if (ef.length) { const vez = BT.vez; BT.state = 'anim'; renderMenu(); return mostraEstados(u, ef).then(() => { if (!BT || BT.vez !== vez) return; if (u.ko || ef.includes('tonto')) nextTurn(); else comecaVez(u); }).catch(e => { anotaErro('estado', e); destrava(vez); }); }
   comecaVez(u);
 }
 function comecaVez(u) {
@@ -3543,6 +3545,7 @@ const veloz = u => (u.m.vel + (u.side === 'p' ? bonus(u.id, 'vel') : 0)) * (u.es
 const marcas = u => u.ko || !u.est ? '' : Object.keys(u.est).map(k => `<i class="est" style="color:${ESTADOS[k].c}" title="${ESTADOS[k].nome}">${ESTADOS[k].s}</i>`).join('');
 function poeEstado(t, k, n = 3) { // quem se defende não pega efeito ruim; chefe nunca fica atordoado
   const E = ESTADOS[k]; if (!BT || t.ko || t.m.pv <= 0) return; if (E.ruim && (t.buf.def || t.buf.guard)) return; if (k === 'tonto' && ehChefe(t)) return fxNum({ ...t, y: t.y - 12 }, 'Imune', '#c8d8e0', '');
+  if (k === 'tonto' && (t.firme || t.est?.tonto || (t.side === 'p' && alive('p').some(v => v.est?.tonto)))) return; // ninguém perde duas vezes seguidas, e só um do grupo por vez
   (t.est ||= {})[k] = { n }; fxNum({ ...t, y: t.y - 12 }, E.nome, E.c, ''); renderBattleHUD();
 }
 function passaEstados(u) { // conta uma vez a menos e devolve o que precisa ser mostrado agora
@@ -3640,7 +3643,7 @@ const ACAO = {
     const al = alive('e'), cx = al.reduce((s, e) => s + e.x, 0) / al.length, cy = al.reduce((s, e) => s + e.y, 0) / al.length;
     await moveTo(u, cx + 40, cy + 2, .28); u.lunge = 1; u.step = 2; u._lt = null; await bwait(SWING[2].dur * SWING[2].hit);
     impacto(u.x - PONTA.side[0], u.y, 'side', true); BT.shake = .5; sfx('slam'); BT.fx.push({ k: 'wave', x: u.x - 27, y: u.y, w: 120, t: 0, life: .7 }); poeira(u.x - 27, u.y); await bwait(.08);
-    for (const e of alive('e')) { if (voou(e)) continue; const { v, crit } = calcDmg(u, e, 'fis', h.f); applyDmg(e, v, crit); await bwait(.08); }
+    for (const e of alive('e')) { if (voou(e)) continue; const { v, crit } = calcDmg(u, e, 'fis', h.f); applyDmg(e, v, crit); if (Math.random() < .18) poeEstado(e, 'tonto', 1); await bwait(.08); }
     await bwait(.35); u.lunge = 0; u.step = 0; await moveTo(u, u.hx, u.hy, .26);
   },
   async semente(u, t, h) {
@@ -3652,11 +3655,11 @@ const ACAO = {
     }
     await bwait(.4);
   },
-  async espinhos(u, t, h) { await castAnim(u, '150,240,120', 'finca'); BT.fx.push({ k: 'raiz', x0: u.x - 10, y0: u.y, x1: t.x, y1: t.y, t: 0, life: .55 }); await bwait(.26); if (voou(t)) return bwait(.5); BT.fx.push({ k: 'thorns', x: t.x, y: t.y, t: 0, life: .7 }); sfx('thorn'); await bwait(.28); danoMag(u, t, h.f); await bwait(.5); },
+  async espinhos(u, t, h) { await castAnim(u, '150,240,120', 'finca'); BT.fx.push({ k: 'raiz', x0: u.x - 10, y0: u.y, x1: t.x, y1: t.y, t: 0, life: .55 }); await bwait(.26); if (voou(t)) return bwait(.5); BT.fx.push({ k: 'thorns', x: t.x, y: t.y, t: 0, life: .7 }); sfx('thorn'); await bwait(.28); danoMag(u, t, h.f); if (Math.random() < .35) poeEstado(t, 'lento', 2); await bwait(.5); },
   async broto(u, t, h) { await castAnim(u, '170,255,150'); await semente(u, t); BT.fx.push({ k: 'arte', n: 'broto', x: t.x, y: t.y + 2, w: 72, t: 0, life: 1 }); heal(t, Math.round(baseCura(u, h.f) * brand(.92, 1.08))); await bwait(.5); },
   async orvalho(u, t, h) { await castAnim(u, '150,230,255'); for (const p of alive('p')) { const [px, py] = pontaCajado(u); BT.fx.push({ k: 'seed', x0: px, y0: py, x1: p.x, y1: p.y - 18, t: 0, life: .35 }); await bwait(.12); } await bwait(.25); for (const p of alive('p')) { BT.fx.push({ k: 'arte', n: 'orvalho', x: p.x, y: p.y + 1, w: 58, t: 0, life: .95 }); heal(p, Math.round(baseCura(u, h.f) * brand(.92, 1.08))); await bwait(.08); } await bwait(.5); },
   async despertar(u, t, h) { await castAnim(u, '255,240,170'); await semente(u, t); t.ko = false; BT.fx.push({ k: 'arte', n: 'broto', x: t.x, y: t.y + 2, w: 80, t: 0, life: 1.1 }); t.next = Math.max(...BT.units.filter(v => !v.ko && v !== t).map(v => v.next)); heal(t, Math.round(t.m.pvMax * h.f)); BT.fx.push({ k: 'burst', x: t.x, y: t.y - 14, t: 0, life: .5, c: '255,240,170' }); await bwait(.6); },
-  async pisao(u, t, h) { await moveTo(u, u.x - 26, u.y, .2); u.lunge = 1; u.step = 3; u._lt = null; await bwait(SWING_BRAM[3].dur * SWING_BRAM[3].hit); impacto(u.x, u.y, 'side', true); BT.shake = .5; sfx('quake'); BT.fx.push({ k: 'wave', x: u.x, y: u.y, t: 0, life: .7 }); poeira(u.x, u.y); await bwait(.2); for (const e of alive('e')) { if (voou(e)) continue; const { v, crit } = calcDmg(u, e, 'fis', h.f); applyDmg(e, v, crit); await bwait(.08); } await bwait(.4); u.lunge = 0; u.step = 0; await moveTo(u, u.hx, u.hy, .25); },
+  async pisao(u, t, h) { await moveTo(u, u.x - 26, u.y, .2); u.lunge = 1; u.step = 3; u._lt = null; await bwait(SWING_BRAM[3].dur * SWING_BRAM[3].hit); impacto(u.x, u.y, 'side', true); BT.shake = .5; sfx('quake'); BT.fx.push({ k: 'wave', x: u.x, y: u.y, t: 0, life: .7 }); poeira(u.x, u.y); await bwait(.2); for (const e of alive('e')) { if (voou(e)) continue; const { v, crit } = calcDmg(u, e, 'fis', h.f); applyDmg(e, v, crit); if (Math.random() < .25) poeEstado(e, 'tonto', 1); await bwait(.08); } await bwait(.4); u.lunge = 0; u.step = 0; await moveTo(u, u.hx, u.hy, .25); },
   async furia(u, t, h) { u.buf.furia = h.f; u.buf.furiaN = 2; BT.fx.push({ k: 'aura', u, t: 0, life: 1, c: '255,90,60' }); sfx('rage'); await hop(u, 6, .25); await bwait(.5); bMsgFlash(`Bram está furioso! Ataque +${Math.round((h.f - 1) * 100)}%.`); },
   brasa: golpeEl, alvorada: golpeEl, trovao: golpeEl, malho: golpeEl,
   async chama(u, t, h) { await castAnim(u, ELEM.fogo.cor, 'lanca'); await semente(u, t); faisca(t, h.el); danoMag(u, t, h.f); await bwait(.45); },
@@ -3914,7 +3917,7 @@ function quanto(u, h, t) {
 function detalhe(u, h, t) {
   if (h.item) { const o = INFO[h.item], U = o.usa, al = U.el && (t ? [t] : alive('e')); return `<p>${o.ef}</p><dl>${[al && ['Dano', faixa(al.map(e => danoItem(U, e))), 't-' + U.el], ['Custo', `1 item (tem ${o.tem()})`], ['Alvo', t ? t.nome : ALVOS[U.alvo]]].filter(Boolean).map(([a, b, k]) => `<div><dt>${a}</dt><dd class="${k || ''}">${b}</dd></div>`).join('')}</dl>`; }
   const c = [['Tipo', TIPOS[h.tipo], h.tipo], [h.tipo === 'cura' ? 'Cura' : ['prot', 'ref'].includes(h.tipo) ? 'Efeito' : 'Dano', quanto(u, h, t)], ['Custo', !h.pm ? 'Grátis' : h.tipo === 'dupla' ? `${h.pm} PM de cada` : `${h.pm} PM (dá ${Math.floor(u.m.pm / h.pm)}x)`], ['Alvo', t ? t.nome : ALVOS[h.alvo]]];
-  return `<p>${h.desc.replace('%p', Math.round((1 - h.f) * 100) + '%')}</p><dl>${c.map(([a, b, k]) => `<div><dt>${a}</dt><dd class="${k ? 't-' + k : ''}">${b}</dd></div>`).join('')}</dl>${CHAO.has(h.id) ? '<em>Corre pelo chão: não acerta quem voa.</em>' : ''}${h.el ? `<em>Forte contra ${ELEM[h.el].onde}</em>` : ''}${h.prox ? `<em>No Nv ${h.prox[0]}, vira ${h.prox[1]}</em>` : ''}`;
+  return `<p>${h.desc.replace('%p', Math.round((1 - h.f) * 100) + '%')}</p><dl>${c.map(([a, b, k]) => `<div><dt>${a}</dt><dd class="${k ? 't-' + k : ''}">${b}</dd></div>`).join('')}</dl>${CHAO.has(h.id) ? '<em>Corre pelo chão: não acerta quem voa.</em>' : ''}${h.id === 'salto' || h.id === 'pisao' ? '<em>Pode atordoar.</em>' : h.id === 'espinhos' ? '<em>Pode deixar lento.</em>' : ''}${h.el ? `<em>Forte contra ${ELEM[h.el].onde}</em>` : ''}${h.prox ? `<em>No Nv ${h.prox[0]}, vira ${h.prox[1]}</em>` : ''}`;
 }
 const volta = (menu, sel) => ({ t: '‹ Voltar', back: 1, desc: menu === 'main' ? 'Volta para Atacar, Itens, Defender, Automático e Fugir.' : menu === 'itens' ? 'Volta para a lista de itens.' : 'Volta para a lista de ataques.', a: () => { BT.menu = menu; BT.sel = sel; BT.tlist = null; renderMenu(); } });
 function menuItems() {
