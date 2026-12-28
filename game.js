@@ -2538,11 +2538,11 @@ function buildVila() {
   props.push({ y: 240, b: [700, 206, 40, 40], d: () => {}, a: x2 => { soft(x2, 722, 241, 18, 4, .5); cen(x2, 'barril', 712, 238); cen(x2, 'barril', 729, 242); } });
   props.push({ y: 290, b: [1250, 250, 44, 44], d: () => {}, a: x2 => { cen(x2, 'barril', 1266, 280); cen(x2, 'barril', 1278, 290); } });
   props.push({ y: 266, b: [1004, 236, 30, 34], d: () => {}, a: x2 => { soft(x2, 1021, 265, 13, 3, .55); cen(x2, 'caixote', 1018, 266); cen(x2, 'caixote', 1020, 252, 18, 15); } });
-  props.push({ y: 737, b: [830, 704, 34, 36], d: () => {}, a: x2 => { soft(x2, 849, 737, 8, 2.5, .5); cen(x2, 'placa', 846, 739); } });
+  props.push({ y: 737, b: [804, 704, 34, 36], d: () => {}, a: x2 => { soft(x2, 823, 737, 8, 2.5, .5); cen(x2, 'placa', 820, 739); } });
   props.push({ y: 736, b: [928, 698, 40, 42], d: () => {}, a: x2 => { soft(x2, 953, 737, 15, 4, .55); cen(x2, 'runa', 948, 738); const p = .25 + .2 * Math.sin(t0 * 1.3); glowW(x2, 949, 720, 10, '120,230,220', p); R(x2, `rgba(150,255,240,${p + .2})`, 948, 714, 1, 9); R(x2, `rgba(150,255,240,${p + .2})`, 945, 717, 7, 1); px(x2, 946, 720, `rgba(150,255,240,${p + .2})`); px(x2, 950, 721, `rgba(150,255,240,${p + .2})`); } });
   props.push({ y: 560, b: [1090, 488, 72, 78], d: () => {}, a: x2 => { soft(x2, 1134, 560, 16, 4, .5); cen(x2, 'espantalho', 1126, 562); } });
   for (const [a, len] of [[0, 852], [912, VW - 912]]) props.push({ y: 750, b: [a - 2, 730, len + 8, 24], d: () => {}, a: x2 => fence(x2, a, 750, len) });
-  props.push({ y: 752, b: [848, 722, 68, 34], d: () => {}, a: x2 => { soft(x2, 884, 752, 36, 4, .5); const im = CEN.portao; if (!flags.guardiao || !im) return cen(x2, 'portao', 882, 755); const w = im.width * .24; for (const lado of [-1, 1]) cen(x2, 'portao', 882 + lado * (im.width / 2 - w / 2), 755, w, im.height); } }); // com o Guardião vencido, as duas folhas ficam abertas
+  props.push({ y: 752, b: [848, 722, 68, 34], d: x2 => { for (let yy = 716; yy <= 804; yy += 11) mancha(x2, 'terra', 110, 882 + Math.sin(yy * .07) * 5, yy, 27, 13, .92); }, a: x2 => { soft(x2, 884, 752, 36, 4, .5); const im = CEN.portao; if (!flags.guardiao || !im) return cen(x2, 'portao', 882, 755); const w = im.width * .24; for (const lado of [-1, 1]) cen(x2, 'portao', 882 + lado * (im.width / 2 - w / 2), 755, w, im.height); } }); // com o Guardião vencido, as duas folhas ficam abertas
   props.push({ y: 470, b: [0, 420, 110, 96], d: x2 => barricade(x2, 6, 500, rng(19)), a: x2 => { soft(x2, 60, 508, 44, 7, .55); cen(x2, 'barricada', 56, 511); } });
   props.push({ y: 102, b: [1126, 32, 232, 86], d: () => {}, a: x2 => { soft(x2, 1248, 103, 104, 10, .65); cen(x2, 'tronco', 1240, 106); } });
   for (const [a, b, len] of CERCAS) props.push({ y: b, b: [a - 4, b - 20, len + 10, 26], d: () => {}, a: x2 => fence(x2, a, b, len) });
@@ -2557,6 +2557,7 @@ function buildVila() {
   for (let xx = 30; xx < VW; xx += 52 + r() * 14) { if (xx > 1190 && xx < 1294) continue; T(xx, 60 + r() * 8, .9 + r() * .3, kinds[(r() * 4) | 0]); }
   for (let yy = 100; yy < 740; yy += 40 + r() * 8) { T(VW - 14 - r() * 8, yy, .95 + r() * .3, kinds[(r() * 4) | 0]); T(VW - 44 - r() * 10, yy + 18, .9 + r() * .3, kinds[(r() * 4) | 0]); if (yy > 430 && yy < 528) continue; T(14 + r() * 8, yy, .95 + r() * .3, kinds[(r() * 4) | 0]); T(VILLW - 12 - r() * 6, yy, .95 + r() * .3, kinds[(r() * 4) | 0]); }
   for (let i = TREES.length - 1; i >= 0; i--) if (TREES[i].x > VW - 80 && TREES[i].y > 446 && TREES[i].y < 585) TREES.splice(i, 1); // abre a estrada na outra margem do rio
+  for (let i = TREES.length - 1; i >= 0; i--) if (TREES[i].x > 830 && TREES[i].x < 938 && TREES[i].y > 700) TREES.splice(i, 1); // o portão da floresta fica à vista, com a trilha passando por ele
   T(1880, 360, .9); T(1940, 640, 1, 'gold'); T(2300, 690, .95); T(2470, 300, .9, 'gold'); T(2450, 690, 1); T(2060, 260, .85); T(2520, 600, .9);
   T(400, 100, 1, 'gold'); T(470, 104, 1.1); T(560, 110, 1.05); T(650, 100, 1.1); T(730, 112, .95);
   T(380, 700, 1.1, 'gold'); T(520, 690, 1); T(1000, 660, 1.1); T(1100, 690, 1, 'gold'); T(990, 580, .9, 'gold'); T(300, 430, .9); T(860, 560, .85); T(330, 200, .8); T(1010, 200, .7);
@@ -2564,7 +2565,7 @@ function buildVila() {
   T(520, 264, .8); T(640, 262, .85, 'gold'); T(590, 268, .7); // escondem a clareira
   T(88, 528, .9); T(100, 564, 1, 'gold'); T(84, 596, .85); // canto do pescador
   for (const [a, b, k] of [[1832, 118, 'green'], [1826, 166, 'gold'], [1846, 204, 'green'], [1930, 204, 'green'], [1958, 168, 'gold'], [1956, 118, 'green']]) T(a, b, .95, k);
-  for (let xx = -10; xx < VW + 20; xx += 30 + r() * 10) T(xx, 776 + r() * 36, .9 + r() * .45, 'pine');
+  for (let xx = -10; xx < VW + 20; xx += 30 + r() * 10) { const yp = 776 + r() * 36, sp = .9 + r() * .45; if (xx < 834 || xx > 934) T(xx, yp, sp, 'pine'); } // vão no portão da floresta
   for (const t of TREES) buildTree(t, r);
   for (let i = TREES.length - 1; i >= 0; i--) { const t = TREES[i]; if (t.kind === 'pine') continue;
     if (HORTAS.some(([x0, y0, x1, y1]) => t.x > x0 - 26 && t.x < x1 + 26 && t.y > y0 - 8 && t.y < y1 + 48) || CERCASV.some(([a, y0, y1]) => Math.abs(t.x - a) < 30 && t.y > y0 - 10 && t.y < y1 + 40)) TREES.splice(i, 1); }
