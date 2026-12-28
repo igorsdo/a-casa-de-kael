@@ -5361,7 +5361,7 @@ function buildMonte() {
       if (tapa) c.globalAlpha /= .45; } });
   };
   // paredões e picos cercam a trilha; o fundo é pintado uma vez no chão
-  const ROCHAS = ['m_paredao', 'm_pico', 'm_rocha', 'm_pinheiro', 'm_pico', 'm_pinheiro', 'm_seca'], fundo = [], perto = [];
+  const ROCHAS = ['m_rocha', 'm_pico', 'm_rocha', 'm_pinheiro', 'm_pico', 'm_pinheiro', 'm_seca'], fundo = [], perto = [];
   for (let gy = 46; gy < MONTE.h + 90; gy += 54) for (let gx = (gy / 54 & 1) * 36; gx < MONTE.w + 40; gx += 74) {
     const X = gx + (r() - .5) * 24, Y = gy + (r() - .5) * 18; if (naTrilha(X, Y, 14, A)) continue;
     let n = ROCHAS[(r() * ROCHAS.length) | 0], s = (n === 'm_paredao' ? .66 : .72) + r() * .28; const H = CEN[n].height * s, W2 = CEN[n].width * s * .42;

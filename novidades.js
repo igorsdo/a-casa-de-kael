@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27t',
+    pt: ['Montanha mais natural', 'Os blocos de gelo soltos deram lugar a rochas nevadas.'],
+    en: ['A more natural mountain', 'Loose ice blocks were replaced by snowy rocks.'],
+    es: ['Una montaña más natural', 'Los bloques de hielo sueltos ahora son rocas nevadas.'] },
   { d: '2026-12-27s',
     pt: ['Atordoamento e outros estados', 'Alguns golpes podem atordoar ou deixar o inimigo lento.', 'Cada criatura pode deixar um efeito da sua natureza no grupo. Defender evita os efeitos.', 'O portão da floresta ficou à vista, com uma trilha, e a floresta está mais integrada ao chão.'],
     en: ['Stun and other effects', 'Some moves can stun or slow enemies.', 'Each creature can leave an effect of its nature on the party. Defending avoids them.', 'The forest gate is now visible, with a path, and the forest sits better on the ground.'],
