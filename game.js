@@ -2012,11 +2012,13 @@ function drawTree(x, t) {
 // ---------- Fonte e bancas ----------
 function fonteArte(x) { soft(x, FX + 6, FY + 16, 46, 14, .55); cen(x, 'fonte', FX, FY + 24); } // água parada: só o som (Igor, 25/12)
 const BANCAS = { fruta: 'banca_vermelha', flores: 'banca_rosa', mascara: 'banca_azul', tortas: 'banca_roxa', cidra: 'banca_verde' };
-const MERCADORIA = { flores: 'd_ban_flores', mascara: 'd_ban_mascaras', tortas: 'd_ban_tortas', cidra: 'd_ban_canecas' };
+// [desenho, largura, altura, posições]: cabe entre a borda do toldo e a quina do balcão; a torta é achatada para deitar no tampo
+const MERCADORIA = { flores: ['d_ban_flores', 24, 21, [-12, 12]], mascara: ['d_ban_mascaras', 42, 21, [0]], tortas: ['d_ban_tortas', 42, 18, [0]], cidra: ['d_ban_canecas', 25, 18, [-1]] };
 function bancaArte(x, t) {
   const cx = t.a + t.w / 2, tampo = t.b - 9;
   soft(x, cx + 6, t.b + 21, 40, 8, .55); cen(x, BANCAS[t.kind], cx, t.b + 23);
-  if (MERCADORIA[t.kind]) cen(x, MERCADORIA[t.kind], cx, tampo + 3); // mercadoria no balcão (a banca de frutas já vem cheia)
+  const m = MERCADORIA[t.kind]; // mercadoria apoiada no balcão, com sombra (a banca de frutas já vem cheia)
+  if (m) for (const dx of m[3]) { soft(x, cx + dx + 2, tampo + 5, m[1] * .52, 3, .55); cen(x, m[0], cx + dx, tampo + 6, m[1], m[2]); }
 }
 
 // ---------- Grama que balança ----------
@@ -2445,7 +2447,7 @@ function buildVila() {
   // praça retangular de pedra, com meio-fio
   const [px0, py0, pw, ph] = PLAZA;
   // desenho no chão: anel de pedras claras em volta da fonte
-  for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, X = FX + Math.cos(a) * 64, Y = FY + 6 + Math.sin(a) * 34; R(x, '#5a5248', X - 3, Y - 2, 6, 4); R(x, '#c8c0b0', X - 2, Y - 2, 4, 3); R(x, '#e4dccc', X - 2, Y - 2, 4, 1); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, X = FX + Math.cos(a) * 64, Y = FY + 6 + Math.sin(a) * 34; ell(x, X + .5, Y + 1, 5.5, 2.8, 'rgba(20,16,10,.35)'); cen(x, 'd_pedra_chata', X, Y + 2.5, 10 + (i % 3), 6); } // pedras no traço novo, assentadas no calçamento
   const gw = x.createRadialGradient(FX - 40, FY - 40, 10, FX, FY, pw * .7); gw.addColorStop(0, 'rgba(255,240,210,.12)'); gw.addColorStop(1, 'rgba(20,20,40,.18)'); x.fillStyle = gw; x.fillRect(px0, py0, pw, ph);
   ell(x, FX, FY + 10, 52, 22, 'rgba(20,30,50,.22)');
   // lago
@@ -2493,7 +2495,7 @@ function buildVila() {
   const props = [];
   for (const o of HOUSES) {
     const gy = o.b + o.wh, oo = o;
-    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); noiteDaCasa(x2, oo); if (oo.tavern) tavernBoard(x2, oo); if (oo === HOUSES[1]) { const cx = oo.a + oo.door + oo.dw / 2, y0 = gy - 82; R(x2, C.out, cx - 30, y0 - 6, 2, 6); R(x2, C.out, cx + 28, y0 - 6, 2, 6); tabuaNome(x2, cx, y0, 'DONA ROSA', 70); } } });
+    props.push({ y: gy, hb: [o.a - 26, o.a + o.w + 26, o.b - o.rh - 40], b: [o.a - 36, o.b - o.rh - 34, o.w + 72, o.rh + o.wh + 46], d: () => {}, a: x2 => { cen(x2, oo.arte, oo.a + oo.w / 2, gy + 3); noiteDaCasa(x2, oo); portaAberta(x2, oo); if (oo.tavern) tavernBoard(x2, oo); if (oo === HOUSES[1]) { const cx = oo.a + oo.door + oo.dw / 2, y0 = gy - 82; R(x2, C.out, cx - 30, y0 - 6, 2, 6); R(x2, C.out, cx + 28, y0 - 6, 2, 6); tabuaNome(x2, cx, y0, 'DONA ROSA', 70); } } });
   }
   props.push({ y: FY + 19, b: [FX - 50, FY - 76, 104, 106], d: () => {}, a: x2 => fonteArte(x2) });
   for (const t of STALLS) props.push({ y: t.b + 21, b: [t.a - 16, t.b - 70, t.w + 36, 96], d: () => {}, a: x2 => bancaArte(x2, t) });
@@ -2968,8 +2970,17 @@ function planAgent(a, init) {
   if (init) {
     if (act[1] === 'casa' || act[1] === 'bar') { a.hidden = true; a.x = N[home][0]; a.y = N[home][1]; return; }
     placeAt(act[1] === 'terraco' ? NAV.terrace[act[2]].n : act[1] === 'ronda' ? NAV.street[(Math.random() * NAV.street.length) | 0] : (Math.random() < .5 ? NAV.ring : NAV.street)[(Math.random() * (Math.random() < .5 ? NAV.ring : NAV.street).length) | 0] ?? NAV.ring[0]);
-  } else if (a.hidden) { a.hidden = false; a.x = N[home][0]; a.y = N[home][1] + 2; }
+  } else if (a.hidden) { a.hidden = false; a.x = N[home][0]; a.y = N[home][1] + 2; abrePorta(a.home); }
   goNext(a);
+}
+const abrePorta = i => { const o = rooms.vila?.houses?.[i]; if (o) o.portaT = t0; };
+function portaAberta(x, o) { // a folha da própria porta gira para dentro, mostra o interior e fecha de novo
+  const k = t0 - o.portaT; if (!(k >= 0 && k < 1.5)) return;
+  const ab = Math.min(1, k / .3, (1.5 - k) / .4), im = CEN[o.arte]; if (!im) return;
+  const w = o.tavern ? 34 : 24, h = o.tavern ? 46 : 43, X = Math.round(o.a + o.door + o.dw / 2 - w / 2), Y = o.b + o.wh - 6 - h;
+  const x0 = Math.round(o.a + o.w / 2 - im.width / 2), y0 = Math.round(o.b + o.wh + 3 - im.height);
+  vg(x, X, Y, w, h, ['#140a05', '#2a160a', '#6a4020']); // lá dentro
+  x.drawImage(im, X - x0, Y - y0, w, h, X, Y, w * (1 - ab * .82), h); R(x, `rgba(10,5,2,${ab * .35})`, X, Y, w * (1 - ab * .82), h);
 }
 function goNext(a) {
   const act = a.act[1], from = NAV.nearest(a.x, a.y); let to;
@@ -2990,7 +3001,11 @@ function updAgents(dt) {
     const p = a.path[0];
     if (!p) {
       const act = a.act[1];
-      if (act === 'casa' || act === 'bar') { a.hidden = true; a.moving = false; continue; }
+      if (act === 'casa' || act === 'bar') { // abre a porta, entra e só então some
+        if (!a.entra) { a.entra = t0; abrePorta(act === 'bar' ? 3 : a.home); }
+        a.dir = 'up'; a.moving = true; a.t += dt; a.y -= 8 * dt;
+        if (t0 - a.entra > .8) { a.hidden = true; a.moving = false; a.entra = 0; a.y += 6; } continue;
+      }
       if (act === 'terraco') { a.wait = 9999; continue; }
       a.wait = act === 'ronda' ? 1 + Math.random() * 2 : 2 + Math.random() * 6; a.dir = 'down'; a.needNext = 1; continue;
     }
@@ -5810,6 +5825,6 @@ window.JOGO = {
   if (saveOk(sv?.save)) { RETOMA = sv.save; await carrega(sv.save.room).then(() => desempacota(sv.save), semRede); }
   hot?.snapshot?.(() => mode === 'title' ? { save: RETOMA } : { save: empacota() }); desenhaTitulo();
   PRONTO = true; prepara(); resize(); requestAnimationFrame(loop); $('card').classList.remove('carregando');
-  window.__demo = { carrega, give: giveItem, MEMORIAS, rooms_ok: (x, y) => hit(x, y), P, flags, rooms, NPC, AG, PARTY, BUSH, EQ, HERO, FA, startDialog, joinParty, startBattle, get BT() { return BT; }, get mode() { return mode; }, pressA, setRoom, setClock: h => { CLOCK = h * 60; } }; // usado em testes
+  window.__demo = { carrega, give: giveItem, MEMORIAS, rooms_ok: (x, y) => hit(x, y), P, flags, rooms, NPC, AG, PARTY, BUSH, EQ, HERO, FA, startDialog, joinParty, startBattle, get BT() { return BT; }, get mode() { return mode; }, get t0() { return t0; }, pressA, setRoom, setClock: h => { CLOCK = h * 60; } }; // usado em testes
 })();
 }

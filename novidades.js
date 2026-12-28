@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-27l',
+    pt: ['A praça mais caprichada', 'As mercadorias agora ficam apoiadas nos balcões, sem passar da cobertura.', 'As pedras em volta da fonte ganharam o traço novo.', 'As portas abrem e fecham quando um morador entra ou sai.'],
+    en: ['A tidier square', 'Goods now sit on the stall counters, under the awnings.', 'The stones around the fountain have the new art.', 'Doors open and close when a villager goes in or out.'],
+    es: ['Una plaza más cuidada', 'La mercancía ahora se apoya en los mostradores, bajo el toldo.', 'Las piedras de la fuente tienen el nuevo dibujo.', 'Las puertas se abren y cierran cuando un vecino entra o sale.'] },
   { d: '2026-12-27k',
     pt: ['Acabamento da casa e da vila', 'Textos de botões, balões e nível agora ficam no centro.', 'A saída da casa, a escada e a vassoura foram refeitas.', 'A padaria ganhou placa e a clareira agora pede uma volta maior.'],
     en: ['House and village polish', 'Button, speech bubble and level labels are now centered.', 'The house exit, the stairs and the broom were redone.', 'The bakery has a sign and the glade now takes a longer way around.'],
