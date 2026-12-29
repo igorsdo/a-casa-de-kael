@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2026-12-29a',
+    pt: ['Escudo no braço', 'Na luta, o Kael segura o escudo à frente do corpo, e não mais nas costas.', 'O quadro do grupo ficou centralizado e os avisos não cobrem mais os botões de mapa, pausa e mochila.'],
+    en: ['Shield in hand', 'In battle, Kael now holds his shield in front of him instead of on his back.', 'The party panel is centred, and notices no longer cover the map, pause and backpack buttons.'],
+    es: ['Escudo en el brazo', 'En combate, Kael sostiene el escudo delante del cuerpo, y ya no en la espalda.', 'El cuadro del grupo está centrado y los avisos ya no tapan los botones de mapa, pausa y mochila.'] },
   { d: '2026-12-28d',
     pt: ['Missões no Diário', 'As missões que faltam aparecem como "...".'],
     en: ['Quests in the Journal', 'Quests still to do show up as "...".'],

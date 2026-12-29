@@ -668,6 +668,18 @@ body.kb.battle #bParty{right:calc(12px + env(safe-area-inset-right));bottom:12px
 #bParty{width:272px}
 body.battle:not(.kb) #bParty .pr,body.battle:not(.kb) #bParty .hd{grid-template-columns:20px 38px 50px 42px 1fr}
 body.battle:not(.kb) #bParty{width:192px}
+/* margens iguais: por dentro, o mesmo respiro dos dois lados (os ícones de estado ficam embaixo do nome); por fora, a mesma distância da borda nos quatro cantos */
+#bParty,body.battle:not(.kb) #bParty{padding:6px 9px 8px}
+#bParty .hd,body.battle:not(.kb) #bParty .hd{padding:0 2px}
+#bParty .pr,#bParty .hd{grid-template-columns:20px 50px 1.2fr 1fr;column-gap:7px}
+body.battle:not(.kb) #bParty .pr,body.battle:not(.kb) #bParty .hd{grid-template-columns:20px 36px 1.2fr 1fr;column-gap:5px}
+#bParty .pr>*{grid-row:1}#bParty .pr>b{grid-column:2}#bParty .pr>span{grid-column:3}#bParty .pr>span+span{grid-column:4}
+#bParty .pr>.efs{grid-column:2;align-self:end;white-space:nowrap;line-height:9px}#bParty .efs .est{margin:0 2px 0 0}#bParty .pr:has(.est)>b{align-self:start}
+body.battle:not(.kb) #bParty{top:10px;right:calc(12px + env(safe-area-inset-right))}
+#hudR{--m:max(var(--hz,1),.8);right:calc(12px*var(--m) + env(safe-area-inset-right));top:calc(10px*var(--m))}body:not(.kb) #hudR{--m:max(var(--hz,1),.88)}
+body.kb.battle #bAct{left:calc(12px + env(safe-area-inset-left));bottom:12px}
+/* avisos curtos: sempre abaixo dos botões de mapa, pausa e mochila, com folga */
+#toast{top:44px}body:not(.kb) #toast{top:52px}
 /* quadro do herói em colunas: nome e nível nas pontas; ícone, barra e número alinhados */
 #party>div{display:grid;grid-template-columns:10px 92px auto;column-gap:5px;row-gap:3px;align-items:center}
 #party .nm{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}

@@ -4085,9 +4085,9 @@ function desenhaPose(x, u, n) {
   if (u.glow) glowW(x, X, Y - 14, 22, u.glow, .35 + .15 * Math.sin(t0 * 12));
   if (u.buf.provoca && !u.ko) { x.save(); x.globalCompositeOperation = 'lighter'; const p = .5 + .5 * Math.sin(t0 * 5); x.strokeStyle = `rgba(255,170,80,${.35 + .3 * p})`; x.lineWidth = 1.5; x.beginPath(); x.ellipse(X, Y + 1, 16 + p * 2, 5.5 + p, 0, 0, 7); x.stroke(); glow(x, X, Y - 2, 18, '255,150,60', .22 + .1 * p); x.restore(); }
   shadow(x, X, Y, n === POSE.desmaiado ? 13 : 8);
-  const folego = n === POSE.cansado ? 1 + .018 * Math.sin(t0 * 5) : n === POSE.defesa ? 1 + .008 * Math.sin(t0 * 3) : 1, mao = (u.id === 'bram' ? MAO_BRAM : MAO[u.id]).poses[n]; let c = im, sx = n * 72;
-  if (u.flash > 0) { const [k, q] = TINTA.pose ||= mkHD(72, 64); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 72, 64); quadroArmado(q, im, sx, 0, u.id, mao); q.globalCompositeOperation = 'source-atop'; q.fillStyle = `rgba(255,255,255,${u.flash * .8})`; q.fillRect(0, 0, 72, 64); c = k; sx = 0; }
-  x.save(); x.translate(X, Y - L); x.scale(-1, folego); x.translate(-36, -60); if (c === im) quadroArmado(x, im, sx, 0, u.id, mao); else x.drawImage(c, 0, 0, 72, 64, 0, 0, 72, 64); x.restore();
+  const folego = n === POSE.cansado ? 1 + .018 * Math.sin(t0 * 5) : n === POSE.defesa ? 1 + .008 * Math.sin(t0 * 3) : 1, mao = (u.id === 'bram' ? MAO_BRAM : MAO[u.id]).poses[n], esc = escudoLuta(u.id, 'poses', n); let c = im, sx = n * 72;
+  if (u.flash > 0) { const [k, q] = TINTA.pose ||= mkHD(72, 64); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, 72, 64); quadroArmado(q, im, sx, 0, u.id, mao, esc); q.globalCompositeOperation = 'source-atop'; q.fillStyle = `rgba(255,255,255,${u.flash * .8})`; q.fillRect(0, 0, 72, 64); c = k; sx = 0; }
+  x.save(); x.translate(X, Y - L); x.scale(-1, folego); x.translate(-36, -60); if (c === im) quadroArmado(x, im, sx, 0, u.id, mao, esc); else x.drawImage(c, 0, 0, 72, 64, 0, 0, 72, 64); x.restore();
   if (u.ko) return;
   if (n === POSE.defesa && u.id === 'kael' && EQ.kael.escudo) { const d = clamp(1 - (T - (u.defl ?? -9)) / .4, 0, 1), ex = X - 12 - Math.sin(d * Math.PI) * 7, ey = Y - 17 - d * 2; shieldEdge(x, ex, ey, 1, 20); if (d > 0) { x.save(); x.globalCompositeOperation = 'lighter'; glow(x, ex - 4, ey, 16, '255,240,190', d); x.restore(); } }
   if (u.buf.furia) glowW(x, X, Y - 12, 16, '255,80,50', .25 + .1 * Math.sin(t0 * 14));
@@ -4098,7 +4098,6 @@ function setaVez(x, u, X) { const yy = u.y - (u.m.img === 'f_bram' ? 58 : 54) + 
 function emGuarda(x, u) {
   const T = BT.time, anda = u.moving, X = u.x + (u.shake ? Math.sin(t0 * 80) * 1.5 : 0) + Math.sin((u.recuo || 0) * Math.PI) * 5, Y = u.y - (u.lift || 0) - (anda ? Math.abs(Math.sin(t0 * 13)) * 2.5 : 0), resp = anda ? 1 : 1 + .014 * Math.sin(t0 * 2.6 + u.id.length);
   if (u.glow) glowW(x, X, u.y - 14, 22, u.glow, .35 + .15 * Math.sin(t0 * 12));
-  if (u.id === 'kael' && EQ.kael.escudo) shieldEdge(x, X + 8, Y - 22, -1);
   const k = u.id === 'lira' ? 'lanca' : 0;
   x.save(); x.translate(X, Y); x.scale(1, resp); x.translate(-X, -Y); drawGolpe(x, X, Y, 'side', true, k, 0, u.id, u.flash); x.restore();
   if (u.buf.def && !u.ko) { x.globalAlpha = .5 + .2 * Math.sin(t0 * 5); ell(x, X - 9, u.y - 14, 4, 6, '#a8d0ff'); x.globalAlpha = 1; }
@@ -4125,7 +4124,7 @@ function drawUnit(x, u) {
   if (!u.ko && EQ[u.id].arma && IMG[u.id + '_golpes']) return emGuarda(x, u);
   const im = IMG[u.m.img], X = u.x + (u.shake ? Math.sin(t0 * 80) * 1.5 : 0) + (u.lunge ? -4 : 0) + Math.sin((u.recuo || 0) * Math.PI) * 5, s0 = !u.ko && !u.lunge && !u.moving;
   if (u.glow) glowW(x, X, u.y - 14, 22, u.glow, .35 + .15 * Math.sin(t0 * 12));
-  const tanque = u.buf.provoca && s0 && EQ.bram.arma, escudo = u.id === 'kael' && s0 && EQ.kael.escudo && (u.buf.def || u.buf.guard || BT.time - (u.defl ?? -9) < .4);
+  const tanque = u.buf.provoca && s0 && EQ.bram.arma, escudo = u.id === 'kael' && !u.ko && !u.lunge && EQ.kael.escudo;
   if (u.buf.provoca && !u.ko) { x.save(); x.globalCompositeOperation = 'lighter'; const p = .5 + .5 * Math.sin(t0 * 5); x.strokeStyle = `rgba(255,170,80,${.35 + .3 * p})`; x.lineWidth = 1.5; x.beginPath(); x.ellipse(X, u.y + 1, 16 + p * 2, 5.5 + p, 0, 0, 7); x.stroke(); glow(x, X, u.y - 2, 18, '255,150,60', .22 + .1 * p); x.restore(); }
   if (tanque) { x.save(); x.translate(X, u.y); x.scale(1.08, .94); x.translate(-X, -u.y); } // Bram abre a base e abaixa o corpo
   drawSheetUnit(x, im, X, u.y, 'side', u.moving ? !(u.x < u.hx - 2 ? false : true) && u.x > u.hx - 2 ? false : true : true, u.moving || u.lunge, u.t, { flash: u.flash, ko: u.ko, lift: u.lift, ph: u.id.length, gear: tanque ? null : u.id, semEscudo: escudo }); u._lt = null;
@@ -4387,7 +4386,23 @@ function armaNaMao(x, id, m) { // x na origem do quadro de 72x64
   let L = h * .75; if (id === 'kael') { L = h * clamp(d / (PUNHO * h), .8, 1); bx -= ux * L * (1 - PUNHO); by -= uy * L * (1 - PUNHO); } else if (id === 'lira') L = h * clamp(d / h, .68, .9);
   peca(x, nome, bx, by, bx + ux * L, by + uy * L, id === 'bram' && !!m[4]);
 }
-function quadroArmado(x, im, sx, sy, id, m) { // corpo e arma equipada num quadro de 72x64
+// Escudo do Kael na luta: sempre no braço, nunca nas costas. Por quadro: centro x, y e altura, no quadro de 72x64 olhando para a direita;
+// 1 = atrás do corpo (o braço dele é o de lá), 2 = largado no chão. A defesa (poses[1]) desenha o próprio, em desenhaPose.
+const ESCUDO_LUTA = {
+  golpes: [[[45, 45, 15], [46, 46, 16, 1], [45, 44, 15], [45, 45, 15]], [[45, 45, 15], [46, 43, 16, 1], [45, 43, 16, 1], [45, 45, 15]], [[45, 45, 15], [48, 36, 16], [44, 43, 16, 1], [44, 46, 16, 1]]],
+  poses: [[26, 46, 16], null, [35, 51, 15], [27, 49, 15], [27, 60, 15, 2], [43, 48, 15], [29, 49, 15], [28, 39, 15]],
+};
+const escudoLuta = (id, folha, a, b) => { if (!BT || id !== 'kael' || !EQ.kael.escudo) return null; const t = ESCUDO_LUTA[folha]?.[a]; return (b === undefined ? t : t?.[b]) || null; };
+function escudoNoBraco(x, [cx, cy, h, modo]) {
+  if (modo !== 2) return shieldDiag(x, cx, cy, 1, h);
+  x.save(); x.translate(cx, cy); x.scale(1, .42); shieldBack(x, 0, 0, 0, h / 2.1 - 1); x.restore();
+}
+function quadroArmado(x, im, sx, sy, id, m, esc) { // corpo, arma equipada e, na luta, o escudo (esc) num quadro de 72x64
+  if (esc?.[3]) escudoNoBraco(x, esc);
+  corpoArmado(x, im, sx, sy, id, m);
+  if (esc && !esc[3]) escudoNoBraco(x, esc);
+}
+function corpoArmado(x, im, sx, sy, id, m) {
   const frente = id !== 'bram' && m?.length > 4 && EQ[id].arma; if (!frente || id === 'lira') armaNaMao(x, id, m); // a copa do cajado fica atrás do cabelo
   x.drawImage(im, sx, sy, 72, 64, 0, 0, 72, 64); if (!frente) return;
   const p = m.map(v => v / 4), maos = []; for (let i = 4; i < p.length; i += 2) maos.push([p[i], p[i + 1]]);
@@ -4404,7 +4419,7 @@ function corpo(x, dir, step, k, id) {
   const fc = id === 'kael' && (dir === 'down' ? 'f' : dir === 'up' ? 'c' : ''); // de frente e de costas (ferramentas/golpes_fc.py): quadros já em ordem
   if (fc) { if (row === 0) col = [0, 2, 1, 3][col]; if (fc === 'c' && row === 0 && col === 2) row = 2; } // de costas, o acerto do corte usa a espada já embaixo
   const folha = fc ? 'golpes_' + fc : EQ[id].arma === 'clava' ? 'golpes2' : 'golpes'; // a clava tem folha própria, já com ela na mão (ferramentas/golpes_novos.py)
-  x.save(); x.translate(-36, -60); quadroArmado(x, IMG[id + '_' + folha], col * 72, row * 64, id, (id === 'bram' ? MAO_BRAM : MAO[id])[folha]?.[row][col]); x.restore();
+  x.save(); x.translate(-36, -60); quadroArmado(x, IMG[id + '_' + folha], col * 72, row * 64, id, (id === 'bram' ? MAO_BRAM : MAO[id])[folha]?.[row][col], escudoLuta(id, folha, row, col)); x.restore();
 }
 function drawGolpe(x, X, Y, dir, flip, step, k, id = 'kael', flash = 0) {
   const p = pose(id === 'lira' ? 'side' : dir, step, k, id), L = p[12] * .6; if (id === 'kael' && dir !== 'side') flip = false;
