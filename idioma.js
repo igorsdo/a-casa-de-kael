@@ -29,11 +29,15 @@ window.IDIOMA = (() => {
     if (cache.size > 3000) cache.clear(); cache.set(s, r); return r;
   }
 
+  // Regra do Igor (01/01): linha nunca termina em artigo nem em palavrinha de ligação. Cola cada uma na palavra seguinte.
+  const CURTAS = /(?<=^|[\s(“"])(a|o|e|é|à|ao|aos|as|os|um|uma|de|da|do|das|dos|em|no|na|nas|nos|ou|se|que|the|an|of|to|in|on|and|or|y|el|la|los|las|un|una|en|del|al) (?=\S)/gi;
+  const amarra = s => typeof s === 'string' ? s.replace(CURTAS, '$1\u00a0') : s;
+
   // ---------- página ----------
   function texto(n) { // nó de texto: guarda o português e mostra a tradução
     const e = n.parentElement; if (!e || e.closest(fora) || /^(SCRIPT|STYLE)$/.test(e.tagName)) return;
     let o = notas.get(n); if (!o || n.data !== o.sai) notas.set(n, o = { pt: n.data, sai: n.data });
-    const t = TR(o.pt); if (t !== n.data) { o.sai = t; n.data = t; } else o.sai = t;
+    const t = amarra(TR(o.pt)); if (t !== n.data) { o.sai = t; n.data = t; } else o.sai = t;
   }
   function atributos(e) { for (const a of ['title', 'aria-label']) if (e.hasAttribute(a)) { const k = 'pt_' + a.replace('-', '_'), v = e.getAttribute(a); if (e.dataset[k] === undefined || (v !== TR(e.dataset[k]) && v !== e.dataset['s' + k])) e.dataset[k] = v; const t = TR(e.dataset[k]); e.dataset['s' + k] = t; if (t !== v) e.setAttribute(a, t); } }
   function varre(n) {
@@ -52,10 +56,11 @@ window.IDIOMA = (() => {
     lingua = l; DIC = d; cache.clear(); document.documentElement.lang = LINGUAS[l][1];
     MODELOS = d ? Object.keys(d).filter(k => /\{\d\}/.test(k)).sort((a, b) => b.replace(/\{\d\}/g, '').length - a.replace(/\{\d\}/g, '').length)
       .map(k => [new RegExp('^' + k.split(/\{\d\}/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), d[k]]) : [];
-    varre(document.body); if (d) olho.observe(document.body, { childList: true, characterData: true, subtree: true }); else olho.disconnect();
+    varre(document.body); olho.observe(document.body, { childList: true, characterData: true, subtree: true });
     dispatchEvent(new Event('idioma')); return true;
   }
   const pt = e => { let s = ''; const w = document.createTreeWalker(e, 4); while (w.nextNode()) { const n = w.currentNode, o = notas.get(n); s += o && n.data === o.sai ? o.pt : n.data; } return s; };
-  return { LINGUAS, usa, TR, pt, get lingua() { return lingua; }, get local() { return LINGUAS[lingua][1]; } };
+  usa('pt'); // o português também passa por aqui, por causa das quebras de linha
+  return { LINGUAS, usa, TR, amarra, pt, get lingua() { return lingua; }, get local() { return LINGUAS[lingua][1]; } };
 })();
 const TR = IDIOMA.TR;

@@ -2,6 +2,10 @@
 // Ao publicar algo que o jogador nota, acrescente uma entrada NO TOPO (ou itens na entrada do mesmo dia, trocando a letra do fim de d:
 // é ela que faz aparecer o aviso "novo"). Cada idioma é [título, item, item...]. Sem en ou es, aparece o português.
 const NOVIDADES = [
+  { d: '2027-01-01a',
+    pt: ['Telas e batalha', 'O PM volta um pouco a cada vez do herói.', 'Carregamento limpo, textos quebram melhor, avisos e quadros ajustados.', 'Escudo no lado certo ao andar na diagonal.'],
+    en: ['Screens and battle', 'MP comes back a little on each hero turn.', 'Clean loading screen, better line breaks, tidier boxes.', 'Shield faces the right way when walking diagonally.'],
+    es: ['Pantallas y combate', 'El PM vuelve un poco en cada turno del héroe.', 'Carga limpia, mejores saltos de línea y cuadros ajustados.', 'El escudo mira al lado correcto al andar en diagonal.'] },
   { d: '2026-12-29a',
     pt: ['Escudo no braço', 'Na luta, o Kael segura o escudo à frente do corpo, e não mais nas costas.', 'O quadro do grupo ficou centralizado e os avisos não cobrem mais os botões de mapa, pausa e mochila.'],
     en: ['Shield in hand', 'In battle, Kael now holds his shield in front of him instead of on his back.', 'The party panel is centred, and notices no longer cover the map, pause and backpack buttons.'],

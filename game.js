@@ -65,7 +65,9 @@ function carrega(id) {
     const [, d] = mk(8, 8), sala = room; room = rooms[id]; for (const p of room.props) if (p.a) p.a(d); room = sala; // pinta antes, para não engasgar
   })().catch(e => { R.p = null; throw e; });
 }
-function semRede() { $('fade').classList.add('hide'); $('fade').textContent = ''; mode = mode === 'fade' ? 'play' : mode; toast('Não deu para baixar a região. Confira a conexão e tente de novo.'); }
+function semRede() { troca(0); $('fade').classList.add('hide'); $('fade').textContent = ''; mode = mode === 'fade' ? 'play' : mode; toast('Não deu para baixar a região. Confira a conexão e tente de novo.'); }
+// ao trocar de região, só o texto fica na tela
+function troca(on) { document.body.classList.toggle('troca', !!on); }
 async function esperaRegiao(id) { // a tela já está escura: avisa se a internet demorar
   if (!falta_(id)) return;
   const aviso = setTimeout(() => { $('fade').textContent = 'Carregando…'; }, 500);
@@ -984,8 +986,8 @@ function changeRoom(ex) {
   if (ex.to === 'monte' && !flags.monte) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Que frio! A trilha sobe até sumir nas nuvens.' }, { s: 'bram', e: 'neutro', t: 'Minha pele de lobo finalmente vai servir pra alguma coisa.' }, { s: 'kael', e: 'neutro', t: 'O mapa do vô aponta lá pro alto. Vamos.' }, { s: 'kael', e: 'triste', t: 'Eu prometi pro meu pai que não ia na floresta. Agora tô subindo uma montanha.' }, { s: 'lira', e: 'neutro', t: 'Você quer voltar?' }, { s: 'kael', e: 'neutro', t: 'Quero. E quero saber do vô. Os dois ao mesmo tempo.' }, { s: 'bram', e: 'neutro', t: 'Então sobe agora e pede desculpa depois. Com pão de mel.' }]));
   if (ex.to === 'mata' && !noAto1()) return cenaPortao(ex);
   if (ex.to === 'mata' && !flags.mata) quandoLivre(1100, () => startDialog([{ s: 'lira', e: 'surpreso', t: 'Escutem. Não tem um passarinho cantando.' }, { do: () => nevoa() }, { s: 'bram', e: 'surpreso', t: '...Alguém falou meu nome.' }, { s: 'kael', e: 'neutro', t: 'Bram.' }, { s: 'lira', e: 'neutro', t: 'Bram.' }, { s: 'bram', e: 'alegre', t: 'Certo. Foram vocês. Melhor assim.' }, { s: 'nar', t: 'Nenhum dos dois tinha falado antes.' }, { s: 'lira', e: 'triste', t: 'Bram... a voz. Ela falou do jeito que a sua mãe fala?' }, { s: 'bram', e: 'surpreso', t: 'Falou. Como você sabe?' }, { s: 'lira', e: 'triste', t: '...Chute. Vamos andando.' }]));
-  mode = 'fade'; $('fade').classList.remove('hide');
-  setTimeout(async () => { try { await esperaRegiao(ex.to); } catch (e) { return semRede(); } setRoom(ex.to, ex.at, ex.face); espalha(); setTimeout(() => { $('fade').classList.add('hide'); mode = 'play'; autoSalva();
+  mode = 'fade'; $('fade').classList.remove('hide'); troca(1);
+  setTimeout(async () => { try { await esperaRegiao(ex.to); } catch (e) { return semRede(); } setRoom(ex.to, ex.at, ex.face); espalha(); setTimeout(() => { $('fade').classList.add('hide'); troca(0); mode = 'play'; autoSalva();
     if (ex.to === 'vila' && !flags.vila) { flags.vila = 1; setTimeout(() => startDialog([{ s: 'kael', e: 'alegre', t: 'Uau... a praça tá toda enfeitada pro festival!' }, { s: 'kael', e: 'neutro', t: 'Lira e Bram devem estar perto da fonte.' }]), 450); }
   }, 120); }, 350);
 }
@@ -1007,7 +1009,7 @@ function nextLine() {
   if (!L) { D = null; $('nevoa').classList.remove('on'); document.body.classList.remove('talk', 'cenaAlta'); if (mode === 'dlg') mode = BT ? 'battle' : 'play'; $('dlg').style.display = 'none'; $('ch').style.display = 'none'; return; }
   if (L.do) { L.do(); return nextLine(); }
   if (L.choice) { return showChoice(L); }
-  D.cur = { ...L, t: TR(L.t) }; D.shown = 0; D.done = false;
+  D.cur = { ...L, t: IDIOMA.amarra(TR(L.t)) }; D.shown = 0; D.done = false;
   const box = $('dlg'); box.style.display = 'block';
   const who = L.s === 'nar' ? null : L.s, pf = $('pf'), img = $('pimg2');
   const face = who && !CAST[who].pixel; // figurantes: só nome e fala, sem retrato
@@ -3541,6 +3543,8 @@ function nextTurn() {
   const u = BT.units.filter(v => !v.ko).sort((a, b) => a.next - b.next)[0];
   u.next += 100 / veloz(u) * brand(.94, 1.06);
   BT.actor = u;
+  // cada vez que chega a vez de um herói, um pouco de PM volta (6%, no mínimo 1): quem decide o gasto são os golpes escolhidos
+  if (u.side === 'p' && u.m.pm < u.m.pmMax) { u.m.pm = Math.min(u.m.pmMax, u.m.pm + Math.max(1, Math.round(u.m.pmMax * .06))); syncHero(); }
   delete u.buf.def; if (u.buf.guardN > 1) u.buf.guardN--; else { delete u.buf.guard; delete u.buf.guardN; delete u.buf.provoca; }
   renderBattleHUD();
   const ef = passaEstados(u); u.firme = ef.includes('tonto'); if (ef.length) { const vez = BT.vez; BT.state = 'anim'; renderMenu(); return mostraEstados(u, ef).then(() => { if (!BT || BT.vez !== vez) return; if (u.ko || ef.includes('tonto')) nextTurn(); else comecaVez(u); }).catch(e => { anotaErro('estado', e); destrava(vez); }); }
@@ -3910,7 +3914,7 @@ function renderBattleHUD() {
   if (!BT) return;
   poe('bEn', BT.units.filter(u => u.side === 'e').map(u => `<div class="en${u.ko ? ' ko' : ''}${u.m.brilho || u.k === 'guardiao' || u.k === 'anciao' || u.k === 'senhor' ? ' bri' : ''}${BT.actor === u ? ' on' : ''}"><span>${u.nome} <small>Nv ${u.m.nv}</small>${marcas(u)}</span><div class="bar"><i style="width:${100 * u.m.pv / u.m.pvMax}%"></i></div></div>`).join(''));
   poe('bOrd', '<small>Ordem</small>' + [...(BT.actor && !BT.actor.ko ? [BT.actor] : []), ...turnOrder(6)].slice(0, 6).map((u, i) => `<img class="${i === 0 ? 'on' : ''}" src="${u.side === 'p' ? portraitSrc(u.id, 'neutro') : enemyIcon(u.k)}"${u.m.cor ? ` style="filter:sepia(1) saturate(3.5) hue-rotate(${matiz(u.m.cor) - 40}deg)"` : ''}>`).join('<b>▸</b>'));
-  poe('bParty', '<div class="hd"><span>Grupo</span><span>PV</span><span>PM</span></div>' + BT.units.filter(u => u.side === 'p').map(u => { const m = u.m; return `<div class="pr${BT.actor === u ? ' on' : ''}${u.ko ? ' ko' : ''}"><img src="${portraitSrc(u.id, u.ko ? 'triste' : m.pv / m.pvMax < .35 ? 'ferido' : 'neutro')}"><b>${m.nome}</b><span>${m.pv}/${m.pvMax}<div class="bar"><i style="width:${100 * m.pv / m.pvMax}%;background:${m.pv / m.pvMax < .3 ? '#e0604a' : '#7bc46a'}"></i></div></span><span>${m.pm}/${m.pmMax}<div class="bar"><i style="width:${100 * m.pm / m.pmMax}%;background:#5aa0d8"></i></div></span><span class="efs">${marcas(u)}</span></div>`; }).join(''));
+  poe('bParty', '<div class="hd"><span>Grupo</span><span>PV</span><span>PM</span></div>' + BT.units.filter(u => u.side === 'p').map(u => { const m = u.m; return `<div class="pr${BT.actor === u ? ' on' : ''}${u.ko ? ' ko' : ''}"><img src="${portraitSrc(u.id, u.ko ? 'triste' : m.pv / m.pvMax < .35 ? 'ferido' : 'neutro')}"><b>${m.nome}</b><span>${m.pv}/${m.pvMax}<div class="bar" style="background:linear-gradient(90deg,${m.pv / m.pvMax < .3 ? '#e0604a' : '#7bc46a'} ${100 * m.pv / m.pvMax}%,#0a1616 0)"></i></div></span><span>${m.pm}/${m.pmMax}<div class="bar" style="background:linear-gradient(90deg,#5aa0d8 ${100 * m.pm / m.pmMax}%,#0a1616 0)"></i></div></span><span class="efs">${marcas(u)}</span></div>`; }).join(''));
   const a = BT.actor && BT.actor.side === 'p' ? BT.actor : BT.units.find(u => u.id === 'kael');
   { const f = portraitSrc(a.id, a.m.pv / a.m.pvMax < .35 ? 'ferido' : 'neutro'), im = $('bPimg'); if (im._f !== f) im.src = im._f = f; } $('bPnm').textContent = a.m.nome; $('bPcl').textContent = `Nv ${a.m.nv} · ${a.m.cls}`;
   $('bPst').textContent = BT.actor && BT.actor.side === 'p' ? 'Sua vez' : BT.actor ? 'Vez de ' + BT.actor.nome : '';
@@ -4278,8 +4282,8 @@ function drawGear(x, id, X, Y, dir, flip, layer, opt = {}) {
   // escudo nas costas, por cima da arma e da correia
   const nasCostas = e.escudo && !opt.semEscudo;
   if (nasCostas && dg) {
-    if (dir === 'up' && !back) shieldDiag(x, X - 2 * dg, Y - 20, dg, 15);
-    if (dir === 'down' && back) shieldDiag(x, X - 6 * dg, Y - 21, dg);
+    if (dir === 'up' && !back) shieldDiag(x, X - 2 * dg, Y - 20, -dg, 15);
+    if (dir === 'down' && back) shieldDiag(x, X - 6 * dg, Y - 21, -dg);
   } else if (nasCostas) {
     if (dir === 'up' && !back) shieldBack(x, X, Y - 20, 6.5, 5.5);
     if (dir === 'down' && back) shieldBack(x, X, Y - 24, 7.5, 6.5);
@@ -5565,14 +5569,14 @@ function updZone() {
 }
 function zoneTransition(z) {
   const dirX = z === 'campos' ? 1 : -1, prev = mode; mode = 'fade'; P.moving = false; stick = { x: 0, y: 0 };
-  $('fade').classList.remove('hide');
+  $('fade').classList.remove('hide'); troca(1);
   setTimeout(() => {
     P.x = VILLW + dirX * 70; P.dg = 0; P.dir = 'side'; P.flip = dirX < 0; // entra um pouco depois da divisa, já na estrada
     espalha();
     setZoneLabels(z); encAcc = -40;
     const zb = $('zban'); zb.innerHTML = `<small>${ZONES[z].tipo}</small><b>${ZONES[z].nome}</b><span>${ZONES[z].sub}</span>`; zb.classList.remove('on'); void zb.offsetWidth; zb.classList.add('on');
     sfx('ok');
-    setTimeout(() => { $('fade').classList.add('hide'); mode = 'play'; autoSalva(); }, 380);
+    setTimeout(() => { $('fade').classList.add('hide'); troca(0); mode = 'play'; autoSalva(); }, 380);
   }, 380);
 }
 
@@ -5685,7 +5689,7 @@ function usaSave(i) {
   if (!s) { SV.aviso = 'Este espaço está vazio.'; return desenhaSaves(); }
   if (BT || (mode !== 'play' && mode !== 'dlg' && mode !== 'title')) { SV.aviso = 'Termine a batalha antes de carregar.'; return desenhaSaves(); }
   if (mode === 'title') { fechaSaves(); return startGame(s); }
-  fechaSaves(); togglePause(false); mode = 'fade'; $('fade').classList.remove('hide'); setTimeout(() => esperaRegiao(s.room).then(() => { desempacota(s); setTimeout(() => { $('fade').classList.add('hide'); mode = 'play'; toast('Jogo carregado'); }, 250); }, semRede), 380);
+  fechaSaves(); togglePause(false); mode = 'fade'; $('fade').classList.remove('hide'); troca(1); setTimeout(() => esperaRegiao(s.room).then(() => { desempacota(s); setTimeout(() => { $('fade').classList.add('hide'); troca(0); mode = 'play'; toast('Jogo carregado'); }, 250); }, semRede), 380);
 }
 function apagaSave(i) { const k = linhasSave()[i]; SV.sel = i; SV.aviso = ''; if (!saveOk(SAVES[k])) return; if (SV.certeza !== 'a' + k) SV.certeza = 'a' + k; else { SV.certeza = ''; guarda(k, { v: 0, t: Date.now() }); SV.aviso = 'Jogo apagado.'; } desenhaSaves(); }
 function teclaSaves(e) {
@@ -5846,7 +5850,7 @@ const TUTORIAIS = {
   espada: ['Espada em mãos', ['No mapa, #toque no botão Espada#aperte C# para golpear. Repita para fazer o combo.', 'A espada corta o capim alto.']],
   mochila: ['Mochila', ['Aqui ficam itens, equipamentos, missões e materiais.', 'O botão Set sugerido veste o melhor conjunto no grupo.']],
   oficina: ['Oficina do Elias', ['Troque materiais e moedas por equipamentos melhores. Os materiais vêm das batalhas.', 'Elias também faz comidas, bombas, iscas e elixires. Cada lugar novo libera receitas.']],
-  efeitos: ['Efeitos na batalha', ['Os sinais ao lado do nome mostram efeitos bons e ruins, como Regeneração, Força, Veneno e Lentidão. Eles duram algumas vezes.', 'Quem está se defendendo não pega efeito ruim. A Erva Medicinal tira todos.']],
+  efeitos: ['Efeitos na batalha', ['Os sinais sob o nome mostram os efeitos, que duram algumas vezes.', 'Bons: Regeneração e Força. Ruins: Veneno e Lentidão.', 'Defender evita os ruins. A Erva Medicinal tira todos.']],
   caca: ['Experiência', ['Cada criatura vale uma experiência diferente. Lugares difíceis, inimigos raros e bandos maiores ensinam mais.', 'Acertar o ponto fraco, variar os golpes, não deixar ninguém cair e vencer em sequência aumentam o ganho. Voltar à vila zera a sequência.', 'Uma Isca de Criaturas, feita pelo Elias, chama um bando na hora.']],
   licoes: ['Pontos fracos', ['Cada criatura tem um elemento que a fere muito mais. O número mostra Fraco! quando você acerta.', 'Novos golpes são lições: abra o inventário, aba Golpes. Elas pedem materiais das batalhas e, às vezes, um segredo do mapa.']],
   golpes: ['Golpes', ['Cada herói leva o golpe grátis e mais 3 para a luta.', 'Troque os 3 conforme o lugar. Com o golpe errado, a viagem fica bem mais difícil.']],
